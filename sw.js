@@ -1,4 +1,4 @@
-const CACHE = 'system-trainer-shell-v14';
+const CACHE = 'system-trainer-shell-v15';
 // Локальные пути относительные (./): сайт живёт в подпапке GitHub Pages (https://<user>.github.io/ai-trainer/)
 // CDN-скрипты (Tailwind, React, ReactDOM, htm) тоже в предкэше, чтобы после обновления стили были с первого кадра.
 const PRECACHE_URLS = [

@@ -46,7 +46,7 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
-const APP_VERSION="1.2.1",LUC='lastUpdateCheck';
+const APP_VERSION="1.3.0",LUC='lastUpdateCheck';
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
 target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
@@ -77,15 +77,21 @@ const LIB=[
 {n:'Отжимания',e:'bodyweight',w:0,s:4,r:15,st:'end'},
 {n:'Приседания без веса',e:'bodyweight',w:0,s:3,r:25,st:'end'},
 {n:'Скручивания на пресс',e:'bodyweight',w:0,s:3,r:20,st:'con'}];
-const EQN={barbell:'Штанга',dumbbells:'Гантели',pullup:'Турник',bodyweight:'Свой вес',bench:'Скамья',dips:'Брусья',kettlebell:'Гиря',bands:'Фитнес-резинки'};
+const EQN={barbell:'Штанга',dumbbells:'Гантели',pullup:'Турник',bodyweight:'Свой вес',bench:'Скамья для жима (горизонтальная/регулируемая)',dips:'Брусья',kettlebell:'Гиря',bands:'Фитнес-резинки',rack:'Силовая рама / стойки для приседа',smith:'Машина Смита',preacher:'Скамья Скотта',hyper:'Римский стул (гиперэкстензия)',lat:'Верхний блок (тяга сверху)',row:'Нижний / горизонтальный блок',cross:'Кроссовер (блочная рама)',legpress:'Жим ногами (платформа)',legext:'Разгибание ног сидя',legcurl:'Сгибание ног лёжа/сидя',pecdeck:'Тренажёр «Бабочка» / Пек-дек',chestm:'Жим от груди в тренажёре',shoulderm:'Жим на плечи в тренажёре',rowm:'Тяга в рычажном тренажёре',gravit:'Гравитрон (с противовесом)',calfm:'Тренажёр на икры',treadmill:'Беговая дорожка',bike:'Велотренажёр',elliptical:'Эллипсоид',rower:'Гребной тренажёр'};
 const EQS=Object.keys(EQN);
+const EQG=[['Свободные веса и свой вес',['barbell','dumbbells','pullup','bodyweight','dips','kettlebell','bands']],['Скамьи и стойки',['bench','rack','smith','preacher','hyper']],['Блочные тренажёры (кроссоверы и тяги)',['lat','row','cross']],['Грузоблочные и рычажные тренажёры',['legpress','legext','legcurl','pecdeck','chestm','shoulderm','rowm','gravit','calfm']],['Кардио (разминка / заминка)',['treadmill','bike','elliptical','rower']]];
+const MACH=['lat','row','cross','legpress','legext','legcurl','pecdeck','chestm','shoulderm','rowm','calfm'],CARDIO=['treadmill','bike','elliptical','rower'];
+const GYMK=['bench','rack','smith','preacher','hyper',...MACH,'gravit'],HOMEOFF=GYMK,GYMON=['barbell','dumbbells','pullup','dips','bodyweight',...GYMK];
+const GYMPL={0.5:0,1.25:4,2.5:4,5:4,10:4,15:0,20:4};
+const hasPl=inv=>Object.values(inv.plates||{}).some(v=>+v>0);
+const cardioWU=inv=>{const n=CARDIO.filter(k=>inv[k]).map(k=>EQN[k].toLowerCase());return n.length?[['Кардио-разминка 5–7 минут','Лёгкий темп на тренажёре ('+n.join(', ')+'): пульс около 60–70% максимума. После тренировки — 5 минут спокойно для заминки.']]:[]};
 const eqName=e=>e.startsWith('c:')?e.slice(2):EQN[e]||e;
 const CH={'Ноги':['Приседания без веса','Болгарские выпады','Приседания «пистолетик»'],'Грудь':['Отжимания','Отжимания с возвышения (глубокие)','Отжимания «лучник»','Отжимания на пальцах'],'Спина':['Подтягивания','Подтягивания с негативной фазой 3 сек','Подтягивания «лучник»'],'Плечи':['Отжимания «домиком» (Pike)','Отжимания в стойке у стены','Удержание «жабки» (Frog stand)','Планка с наклоном вперёд (Planche lean)'],'Кор':['Скручивания на пресс','Обратные скручивания','Подъём ног в висе','Удержание уголка (L-sit)']};
 const CT={'Грудь':'Отжимания с {}','Спина':'Тяга с {}','Ноги':'Приседания с {}','Плечи':'Жим и подъёмы с {}','Руки':'Сгибания рук с {}','Кор':'Скручивания с {}'};
 const custEx=inv=>inv.custom.filter(c=>c.on).flatMap(c=>(c.muscle==='Все'?MUS:[c.muscle]).map(m=>({n:CT[m].replace('{}',c.name),e:'c:'+c.name,w:0,s:3,r:10,st:m==='Ноги'||m==='Кор'?'end':'str',m})));
-const poolOf=inv=>{const p=LIB.filter(x=>inv[x.e]&&!x.adv).concat(custEx(inv)).map(x=>inv.bench||!FLN[x.n]?x:{...x,n:FLN[x.n]});return p.length?p:LIB.filter(x=>x.e==='bodyweight'&&!x.adv)};
+const poolOf=inv=>{const p=LIB.filter(x=>inv[x.e]&&!x.adv&&(x.q||[]).every(k=>inv[k])).concat(custEx(inv)).map(x=>inv.bench||!FLN[x.n]?x:{...x,n:FLN[x.n]});return p.length?p:LIB.filter(x=>x.e==='bodyweight'&&!x.adv)};
 const activeEq=inv=>EQS.filter(k=>inv[k]).map(k=>({ключ:k,название:EQN[k]})).concat(inv.custom.filter(c=>c.on).map(c=>({ключ:c.name,название:c.name,пользовательский:true,группа:c.muscle})));
-const eqOf=(inv,s)=>{s=String(s||'');if(EQS.includes(s))return inv[s]?s:null;const c=inv.custom.find(c=>c.on&&c.name.toLowerCase()===s.toLowerCase());return c?'c:'+c.name:null};
+const eqOf=(inv,s)=>{s=String(s||'');if(EQS.includes(s))return inv[s]&&!CARDIO.includes(s)?s:null;const c=inv.custom.find(c=>c.on&&c.name.toLowerCase()===s.toLowerCase());return c?'c:'+c.name:null};
 const PL=[0.5,1.25,2.5,5,10,15,20];
 const derive=inv=>{const pl=inv.plates||{},n=d=>Math.max(0,Math.floor(+pl[d]||0)),per=PL.reduce((s,d)=>s+d*Math.floor(n(d)/2),0),dper=PL.reduce((s,d)=>s+d*Math.floor(n(d)/4),0),m=PL.find(d=>n(d)>=2),bar=Math.max(0,+inv.barWeight||0),hd=Math.max(0,+inv.dbHandle||0);return {maxWeight:+(bar+2*per).toFixed(2),dbMax:+(hd+2*dper).toFixed(2),step:m?+(2*m).toFixed(2):2.5}};
 const patchInv=(inv,p)=>{const n={...inv,...p};return ['plates','barWeight','dbHandle'].some(k=>k in p)?{...n,...derive(n)}:n};
@@ -170,13 +176,14 @@ function nextQuote(){
 const ssOf=e=>Array.from({length:e.s},(_,i)=>(e.sets&&e.sets[i])??null);
 function platesFor(e,inv){
   if(/Pinch/.test(e.n))return 'Возьмите один блин (или связку блинов) около '+fmt(e.w)+' кг и держите щипком: большой палец с одной стороны, четыре пальца с другой. Гриф и рукоятка не нужны.';
-  if(e.e!=='barbell'&&e.e!=='dumbbells')return null;
-  const bb=e.e==='barbell',bar=+(bb?inv.barWeight:inv.dbHandle)||0,sd=bb?2:4,w=nearW(getAchievableWeights(e.e,inv),e.w),side=+((w-bar)/2).toFixed(2);
+  if(MACH.includes(e.e))return 'Выставь вес на стеке/рычаге тренажёра: '+fmt(nearW(getAchievableWeights(e.e,inv),e.w))+' кг.';
+  if(e.e!=='barbell'&&e.e!=='dumbbells'&&e.e!=='smith')return null;
+  const bb=e.e!=='dumbbells',bar=+(bb?inv.barWeight:inv.dbHandle)||0,sd=bb?2:4,w=nearW(getAchievableWeights(e.e,inv),e.w),side=+((w-bar)/2).toFixed(2);
   if(side<=0)return bb?'Только голый гриф без блинов':'Только голая рукоятка без блинов';
   const D=[...PL].reverse(),av=D.map(d=>Math.floor((+(inv.plates||{})[d]||0)/sd));
   const go=(i,r)=>{if(Math.abs(r)<1e-6)return[];if(i>=D.length)return null;for(let k=Math.min(av[i],Math.floor(r/D[i]+1e-6));k>=0;k--){const x=go(i+1,+(r-k*D[i]).toFixed(2));if(x)return k?[[D[i],k],...x]:x}return null};
   const o=go(0,side);
-  return (bb?'На каждую сторону грифа: ':'На каждую из двух сторон рукоятки (каждая гантель): ')+(o?o.map(([d,k])=>d+' кг × '+k).join(', '):'—');
+  return (bb?(e.e==='smith'?'На каждую сторону грифа машины Смита: ':'На каждую сторону грифа: '):'На каждую из двух сторон рукоятки (каждая гантель): ')+(o?o.map(([d,k])=>d+' кг × '+k).join(', '):'—');
 }
 function anthro(v){
   const n=k=>{const x=parseFloat(String(v&&v[k]).replace(',','.'));return x>0?x:NaN},F=Number.isFinite;
@@ -272,6 +279,7 @@ const WU={"Толкай":[["Круги кистями","По 10 кругов в 
 "Тяни":[["Кошка–корова","На четвереньках прогибай и округляй грудной отдел, 10–12 плавных повторов."],["Раскрытия грудной клетки","Лёжа на боку, колени согнуты: разворачивай верхнюю руку и грудную клетку назад, 8 раз на сторону."],["Лопаточные подтягивания","В висе или упоре без сгибания рук опускай и поднимай лопатки, 10 раз."],["Кисти, предплечья и локти","Круги кистями, сгибание-разгибание запястий ладонями вверх и вниз по 15 раз, лёгкое вращение локтей."]],
 "Ноги":[["Тазобедренные: круги коленом","Стоя на одной ноге, большие круги согнутым коленом по 10 раз; затем глубокий присед с паузой 20 секунд."],["Колени","Ладони на коленях, мягкие круги коленями по 10 раз и 10 полуприседов без нагрузки."],["Голеностоп","Круги стопой по 10 раз, 15 подъёмов на носки и 10 перекатов с пятки на носок."],["Поясница и таз","Кошка–корова и ягодичный мостик по 12 раз, без рывков и боли."]],
 "Прогрев":[["Шея и плечи","Мягкие наклоны и повороты головы, круги плечами по 10 раз."],["Кисти и локти","Круги кистями, сжимание кулаков, сгибание-разгибание локтей 10–15 раз."],["Таз и колени","Круги тазом и коленями, 10 полуприседов без веса."],["Позвоночник","Кошка–корова и мягкое скручивание лёжа по 8 раз на сторону."]]};
+const pickEx=(c,d)=>{if(!c.some(x=>x.g)||c.length<=7)return top5(c,d);const g={};c.forEach(x=>(g[x.m]=g[x.m]||[]).push(x));const L=Object.values(g).map(a=>{const nb=a.filter(x=>x.e!=='bodyweight');if(nb.length>=3)a=nb;const k=Math.max(3,Math.ceil(a.length*0.6)),h=a.slice(0,k),o=d%h.length;return h.slice(o).concat(h.slice(0,o))}),r=[];for(let i=0;r.length<5&&L.some(a=>i<a.length);i++)L.forEach(a=>{if(i<a.length&&r.length<5)r.push(a[i])});return r};
 const top5=(c,d)=>c.length>5?c.slice(0,4).concat(c[4+d%(c.length-4)]):c;
 const normMus=v=>{if(v&&typeof v==='object'&&!Array.isArray(v)){const a=v['основные']??v.main??v.primary,b=v['вспомогательные']??v.aux??v.secondary;return a||b?{a:String(a||'—'),b:String(b||'—')}:null}
   if(typeof v==='string'&&v.trim()){const m=v.match(/основн[^:]*:\s*([^;]+);?\s*(?:вспомогат[^:]*:\s*(.+))?/i);return m?{a:m[1].trim(),b:(m[2]||'—').trim()}:{a:v.trim(),b:'—'}}return null};
@@ -280,14 +288,50 @@ const Mus=({e})=>{const m=musOf(e);return html`<div class="text-slate-300 space-
 const GEN={"Грудь":"Прими устойчивое исходное положение, корпус жёсткий.|Выполни жимовое движение до напряжения груди.|Не раскачивайся, держи контроль на опускании.","Спина":"Лопатки опущены, корпус стабилен.|Тяни к корпусу, сводя лопатки.|Без рывков, контролируй возврат.","Ноги":"Стопы на ширине плеч, спина ровная.|Присядь или шагни, держа колени по линии носков.|Встань без раскачки, пятки в полу.","Плечи":"Корпус жёсткий, пресс напряжён.|Выжми или подними руки до уровня плеч.|Без рывков и прогиба в пояснице.","Руки":"Локти прижаты к корпусу.|Согни или разогни руки до напряжения мышцы.|Без раскачки, плавный возврат.","Кор":"Прими положение лёжа или в висе, поясница стабильна.|Подними корпус или ноги за счёт пресса.|Без рывков, дыши ровно."};
 const insOf=e=>{const n=String(e.n).replace('Лёгкий: ',''),fl=Object.values(FLN).includes(n),a=(fl?FLI:e.ins&&e.ins.length?e.ins:((LIB.find(l=>l.n===n)||{}).ins||String(GEN[e.m]||GEN["Кор"]).split("|"))).filter(Boolean);return a.length>=4?a:a.concat('Дыхание и ошибки: '+(fl?BR.floor:BR[n]||BRG[e.m]||BRG['Кор']))};
 const normIns=v=>Array.isArray(v)?v.map(String).slice(0,4):typeof v==="string"&&v.trim()?v.split(/\n|\|/).filter(Boolean).slice(0,4):null;
+const GX=(n,e,m,w,s,r,q)=>({...X(n,e,m,w,s,r),q,g:1});
+LIB.push(GX("Жим штанги на наклонной скамье","barbell","Грудь",50,4,8,["bench"]),
+GX("Жим гантелей на наклонной скамье","dumbbells","Грудь",20,4,10,["bench"]),
+GX("Жим лёжа в машине Смита","smith","Грудь",40,4,10,["bench"]),
+GX("Сведения в кроссовере","cross","Грудь",15,3,12,[]),
+GX("Сведения в тренажёре «Бабочка»","pecdeck","Грудь",35,3,12,[]),
+GX("Жим от груди в тренажёре сидя","chestm","Грудь",40,4,10,[]),
+GX("Отжимания в гравитроне (брусья)","gravit","Грудь",0,3,10,[]),
+GX("Тяга верхнего блока широким хватом","lat","Спина",40,4,10,[]),
+GX("Тяга верхнего блока узким хватом","lat","Спина",35,3,12,[]),
+GX("Тяга горизонтального блока к поясу","row","Спина",40,4,10,[]),
+GX("Тяга в рычажном тренажёре","rowm","Спина",40,4,10,[]),
+GX("Гиперэкстензия","hyper","Спина",0,3,15,[]),
+GX("Подтягивания в гравитроне","gravit","Спина",0,4,8,[]),
+GX("Жим ногами в платформе","legpress","Ноги",100,4,10,[]),
+GX("Разгибания ног сидя","legext","Ноги",35,3,12,[]),
+GX("Сгибания ног лёжа/сидя","legcurl","Ноги",30,3,12,[]),
+GX("Приседания в машине Смита","smith","Ноги",50,4,10,[]),
+GX("Подъёмы на носки в тренажёре","calfm","Ноги",50,4,15,[]),
+GX("Фронтальные приседания со штангой","barbell","Ноги",50,4,8,["rack"]),
+GX("Тяга штанги с упоров в раме","barbell","Спина",80,3,6,["rack"]),
+GX("Жим гантелей сидя со спинкой","dumbbells","Плечи",16,4,10,["bench"]),
+GX("Жим в тренажёре на плечи","shoulderm","Плечи",30,4,10,[]),
+GX("Тяга каната к лицу в кроссовере","cross","Плечи",15,3,15,[]),
+GX("Разведения в сторону в кроссовере","cross","Плечи",10,3,12,[]),
+GX("Разгибания на трицепс на верхнем блоке (канат)","cross","Руки",25,3,12,[]),
+GX("Разгибания на трицепс на верхнем блоке (рукоять)","lat","Руки",25,3,12,[]),
+GX("Сгибания на бицепс на нижнем блоке","row","Руки",25,3,12,[]),
+GX("Сгибания на скамье Скотта (гантель)","dumbbells","Руки",10,3,10,["preacher"]),
+GX("Сгибания штанги на скамье Скотта","barbell","Руки",25,3,10,["preacher"]),
+GX("Скручивания на верхнем блоке","cross","Кор",25,3,15,[]),
+GX("Скручивания на римском стуле","hyper","Кор",0,3,15,[]));
+Object.assign(INS,{"Жим штанги на наклонной скамье": "Скамья под 30–45°, лопатки сведены, стопы в пол, гриф над верхом груди.|Опусти гриф к верхней части груди и выжми вверх по прямой траектории.|Локти под 45–60° к корпусу, таз не отрывай от скамьи.", "Жим гантелей на наклонной скамье": "Скамья под 30–45°, гантели у верха груди, лопатки сведены.|Выжми гантели вверх и чуть к центру, затем медленно опусти до растяжения груди.|Не бей гантелями друг о друга и не уводи локти на 90°.", "Жим лёжа в машине Смита": "Поставь скамью под грифом так, чтобы он шёл над нижней частью груди, лопатки сведены.|Сними гриф с упоров, опусти к груди и выжми вверх по направляющим.|Не отрывай таз, на последнем повторе обязательно верни гриф на упоры.", "Сведения в кроссовере": "Встань между блоками, рукоятки на уровне плеч, корпус слегка наклонён вперёд.|Своди руки дугой перед грудью, слегка согнув локти, и медленно верни.|Локти не выпрямляй полностью, плечи не поднимай к ушам.", "Сведения в тренажёре «Бабочка»": "Отрегулируй сиденье: рукоятки на уровне груди, спина прижата.|Сведи рукоятки перед грудью, задержись на секунду и медленно разведи.|Не отрывай спину от спинки и не разводи руки глубже комфортного растяжения плеч.", "Жим от груди в тренажёре сидя": "Отрегулируй сиденье: рукоятки на уровне середины груди, лопатки прижаты к спинке.|Выжми рукоятки вперёд до почти прямых рук и медленно верни.|Не отрывай спину и не бросай стек на возврате.", "Отжимания в гравитроне (брусья)": "Выставь противовес: чем больше вес, тем легче. Встань на платформу, возьмись за рукоятки брусьев.|Опустись в отжимание до комфортного растяжения груди и выжмись вверх.|Не раскачивайся; уменьшай противовес, когда выполняешь все повторения.", "Тяга верхнего блока широким хватом": "Зафиксируй бёдра под валиками, возьмись за рукоять широким хватом, корпус слегка отклонён назад.|Тяни рукоять к верху груди, сводя лопатки, и плавно верни.|Не раскачивайся и не тяни за голову.", "Тяга верхнего блока узким хватом": "Закрепи узкую рукоять, зафиксируй бёдра под валиками, грудь вперёд.|Тяни рукоять к груди, прижимая локти к корпусу, затем плавно верни.|Не округляй спину и не помогай рывком корпуса.", "Тяга горизонтального блока к поясу": "Сядь, упри стопы в платформу, спина прямая, колени слегка согнуты.|Тяни рукоять к поясу, сводя лопатки, и плавно верни руки вперёд.|Не раскачивай корпус и не горбись в нижней точке.", "Тяга в рычажном тренажёре": "Отрегулируй сиденье и упор для груди, возьмись за рукоятки.|Тяни рукоятки к корпусу, сводя лопатки, и плавно верни.|Не отрывай грудь от упора и не рви вес.", "Гиперэкстензия": "Зафиксируй голени под валиками, бёдра на опоре, корпус прямой.|Наклонись вниз с прямой спиной и поднимись до линии тела.|Не переразгибай поясницу вверху и не раскачивайся.", "Подтягивания в гравитроне": "Выставь противовес: больше вес облегчает подтягивание. Встань коленями на платформу.|Подтянись до подбородка над перекладиной, сводя лопатки, и плавно опустись.|Постепенно уменьшай противовес, не раскачивайся.", "Жим ногами в платформе": "Сядь, поясница и таз прижаты, стопы на ширине плеч на середине платформы.|Опусти платформу до угла в коленях ~90° и выжми, не выпрямляя колени до конца.|Колени по линии носков, таз не отрывай.", "Разгибания ног сидя": "Отрегулируй спинку и валик на голенях чуть выше стоп.|Разогни колени, задержись на секунду и плавно опусти.|Не раскачивайся и не бросай стек.", "Сгибания ног лёжа/сидя": "Отрегулируй тренажёр: ось колена на оси вращения, валик над пятками.|Согни ноги до максимума и плавно вернись.|Не отрывай таз и не рви вес.", "Приседания в машине Смита": "Подставь гриф на плечи, стопы чуть впереди грифа, спина прямая.|Присядь до параллели бёдер с полом и встань.|Колени по линии носков, пятки в полу; страхуйся упорами.", "Подъёмы на носки в тренажёре": "Встань носками на платформу, плечи под валиками, пятки свободны.|Поднимись на носки до максимума и опустись до растяжения икр.|Не сгибай колени, двигайся плавно и без отскока.", "Фронтальные приседания со штангой": "Сними штангу со стоек на переднюю часть дельт, локти высоко, спина прямая.|Присядь вертикальным корпусом до параллели и встань.|Не роняй локти и не отрывай пятки.", "Тяга штанги с упоров в раме": "Установи гриф на упоры чуть ниже колен, хват на ширине плеч, спина прямая.|Поднимись с грифом до выпрямления тела, свод лопатки вверху.|Не округляй поясницу и опускай гриф без броска.", "Жим гантелей сидя со спинкой": "Выстави спинку скамьи почти вертикально, гантели на уровне плеч.|Выжми гантели вверх и плавно опусти до уровня ушей.|Спину не прогибай, гантели не сталкивай.", "Жим в тренажёре на плечи": "Отрегулируй сиденье: рукоятки на уровне плеч, спина прижата.|Выжми рукоятки вверх и плавно верни до уровня плеч.|Не прогибай поясницу и не бросай стек.", "Тяга каната к лицу в кроссовере": "Закрепи канат на верхнем блоке, возьмись нейтральным хватом, шаг назад.|Тяни канат к лицу, разводя концы в стороны и сводя лопатки.|Локти выше кистей, не откидывайся корпусом.", "Разведения в сторону в кроссовере": "Встань боком к нижнему блоку, рукоять в дальней руке.|Подними руку в сторону до уровня плеча и плавно опусти.|Не раскачивай корпус и не поднимай плечо к уху.", "Разгибания на трицепс на верхнем блоке (канат)": "Закрепи канат на верхнем блоке, локти прижаты к корпусу.|Разогни руки вниз, разводя концы каната, и плавно верни до 90° в локтях.|Не качай корпусом и не уводи локти вперёд.", "Разгибания на трицепс на верхнем блоке (рукоять)": "Закрепи прямую рукоять на верхнем блоке, локти прижаты к корпусу.|Разогни руки вниз до полного разгибания и плавно верни до 90°.|Не качай корпусом, плечи опущены.", "Сгибания на бицепс на нижнем блоке": "Встань лицом к нижнему блоку, рукоять в руках, локти прижаты.|Согни руки до напряжения бицепса и плавно разогни.|Не раскачивайся и не уводи локти вперёд.", "Сгибания на скамье Скотта (гантель)": "Отрегулируй сиденье: подмышки на подушке, плечо плотно прижато.|Согни руку до напряжения бицепса и медленно разогни почти до конца.|Не отрывай плечо от подушки и не раскачивайся.", "Сгибания штанги на скамье Скотта": "Подмышки и плечи на подушке, хват на ширине плеч.|Согни руки до напряжения бицепса и контролируемо опусти.|Не распрямляй локти до жёсткого упора и не раскачивайся.", "Скручивания на верхнем блоке": "Встань на колени под верхним блоком, канат у лба.|Скругли корпус, сближая локти с коленями, и медленно вернись.|Не тяни руками и не двигай таз, работает пресс.", "Скручивания на римском стуле": "Зафиксируй ноги, таз на опоре, руки скрещены на груди.|Скрутись вверх за счёт пресса и медленно вернись.|Не рви шею и не прогибай поясницу вниз."});
+Object.assign(MUSC,{"Жим штанги на наклонной скамье": "верх груди, передние дельты|трицепс, зубчатые", "Жим гантелей на наклонной скамье": "верх груди, передние дельты|трицепс, стабилизаторы плеча", "Жим лёжа в машине Смита": "большие грудные|передние дельты, трицепс", "Сведения в кроссовере": "большие грудные|передние дельты, зубчатые", "Сведения в тренажёре «Бабочка»": "большие грудные|передние дельты", "Жим от груди в тренажёре сидя": "большие грудные|передние дельты, трицепс", "Отжимания в гравитроне (брусья)": "нижняя часть груди, трицепс|передние дельты, мышцы кора", "Тяга верхнего блока широким хватом": "широчайшие|бицепс, задние дельты, ромбовидные", "Тяга верхнего блока узким хватом": "широчайшие, нижние пучки|бицепс, плечевая мышца", "Тяга горизонтального блока к поясу": "широчайшие, ромбовидные|задние дельты, бицепс, разгибатели спины", "Тяга в рычажном тренажёре": "широчайшие, ромбовидные|задние дельты, бицепс", "Гиперэкстензия": "разгибатели спины, ягодичные|задняя поверхность бедра", "Подтягивания в гравитроне": "широчайшие|бицепс, задние дельты, ромбовидные", "Жим ногами в платформе": "квадрицепсы, ягодичные|задняя поверхность бедра, приводящие", "Разгибания ног сидя": "квадрицепсы|стабилизаторы колена", "Сгибания ног лёжа/сидя": "задняя поверхность бедра|икры, ягодичные", "Приседания в машине Смита": "квадрицепсы, ягодичные|задняя поверхность бедра, мышцы кора", "Подъёмы на носки в тренажёре": "икроножные, камбаловидная|стабилизаторы стопы", "Фронтальные приседания со штангой": "квадрицепсы|ягодичные, мышцы кора, верх спины", "Тяга штанги с упоров в раме": "разгибатели спины, трапеции|ягодичные, широчайшие, хват", "Жим гантелей сидя со спинкой": "передние и средние дельты|трицепс, трапеции", "Жим в тренажёре на плечи": "передние и средние дельты|трицепс, трапеции", "Тяга каната к лицу в кроссовере": "задние дельты, ромбовидные|вращательная манжета, трапеции", "Разведения в сторону в кроссовере": "средние дельты|верх трапеции, надостная", "Разгибания на трицепс на верхнем блоке (канат)": "трицепс|предплечья", "Разгибания на трицепс на верхнем блоке (рукоять)": "трицепс|предплечья", "Сгибания на бицепс на нижнем блоке": "бицепс плеча|плечевая мышца, предплечья", "Сгибания на скамье Скотта (гантель)": "бицепс плеча|плечевая мышца, предплечья", "Сгибания штанги на скамье Скотта": "бицепс плеча|плечевая мышца, предплечья", "Скручивания на верхнем блоке": "прямая мышца живота|косые мышцы, сгибатели бедра", "Скручивания на римском стуле": "прямая мышца живота|косые мышцы, сгибатели бедра"});
+LIB.filter(x=>x.g).forEach(x=>{BR[x.n]='выдох на усилии, вдох при возврате; без рывков и инерции, контролируй опускание.'});
 LIB.forEach(x=>{x.m=x.m||MM[x.n];x.ins=(INS[x.n]||'').split('|')});
 const STN={str:'Сила',end:'Выносливость',con:'Телосложение'};
-const isBW=e=>!['barbell','dumbbells','kettlebell'].includes(e);
+const isBW=e=>!['barbell','dumbbells','kettlebell','smith',...MACH].includes(e);
 const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
 
 function getAchievableWeights(t,inv){
-  if(t!=='barbell'&&t!=='dumbbells')return null;
-  const bb=t==='barbell',base=Math.max(0,+(bb?inv.barWeight:inv.dbHandle)||0),sd=bb?2:4;
+  if(MACH.includes(t)){const big=t==='legpress'||t==='calfm',st=big?10:5,mx=t==='legpress'?300:big?200:150;return Array.from({length:mx/st},(_,i)=>(i+1)*st)}
+  if(t!=='barbell'&&t!=='dumbbells'&&t!=='smith')return null;
+  const bb=t!=='dumbbells',base=Math.max(0,+(bb?inv.barWeight:inv.dbHandle)||0),sd=bb?2:4;
   let A=new Set([0]);
   PL.forEach(d=>{const k=Math.floor((+(inv.plates||{})[d]||0)/sd),N=new Set(A);A.forEach(v=>{for(let i=1;i<=k;i++)N.add(+(v+i*d).toFixed(2))});A=N});
   return [...A].map(v=>+(base+2*v).toFixed(2)).sort((a,b)=>a-b);
@@ -303,6 +347,8 @@ function clampW(e,inv){
   if(w<=0)w=mx;
   return +Math.max(w,0).toFixed(2);
 }
+const NEEDN=[[/Смит/i,['smith']],[/Скотт/i,['preacher']],[/наклонн[а-яё]* скамь|со спинкой/i,['bench']],[/римск|гиперэкстенз/i,['hyper']],[/кроссовер/i,['cross']],[/нижн[а-яё]* блок|горизонтальн[а-яё]* блок/i,['row']],[/верхн[а-яё]* блок/i,['lat','cross']],[/жим[а-яё]* ног[а-яё]* в платформ|платформ/i,['legpress']],[/бабочк|пек-дек/i,['pecdeck']],[/гравитрон/i,['gravit']],[/разгибани[а-яё]* ног|сгибани[а-яё]* ног/i,['legext','legcurl']],[/в рычажн[а-яё]* тренажёр/i,['rowm']],[/на носки в тренажёр/i,['calfm']],[/в тренажёре на плеч/i,['shoulderm']],[/от груди в тренажёр/i,['chestm']]];
+const nameOk=(inv,n)=>NEEDN.every(([re,ks])=>!re.test(n)||ks.some(k=>inv[k]));
 const MUS=['Грудь','Спина','Ноги','Плечи','Руки','Кор'];
 const SPL=[['Толкай',['Грудь','Плечи']],['Тяни',['Спина','Руки']],['Ноги',['Ноги','Кор']]];
 const TN={strength:'Силовой квест',recovery:'Квест восстановления (Лёгкий прогрев)',rest:'День отдыха'};
@@ -316,7 +362,7 @@ function planType(S,mode){
   return 'strength';
 }
 const GOALS={general:['Общая форма','сбалансированная тренировка всего тела',90,0],fat:['Снизить вес','снижение веса и жировой массы: упор на крупные мышечные группы (ноги, спина, грудь), многосуставные упражнения, короткий отдых',45,-0.2],strength:['Набор силы','рост максимальной силы: базовые упражнения со штангой и тяжёлыми снарядами, меньше повторов, длинный отдых',120,0.05],mass:['Мышечная масса','гипертрофия: гантели и умеренные веса, 8–12 повторов, объём на все мышцы, отдых 60–90 секунд',90,0.12]};
-const gsort=(c,g)=>{const E={strength:{barbell:0,kettlebell:1,dumbbells:1},mass:{dumbbells:0,barbell:1,kettlebell:1}}[g],M={'Ноги':0,'Спина':1,'Грудь':2,'Плечи':3,'Кор':4,'Руки':5};
+const gsort=(c,g)=>{const E={strength:{barbell:0,smith:1,kettlebell:1,dumbbells:1},mass:{dumbbells:0,legpress:0,lat:0,row:0,cross:0,pecdeck:0,chestm:0,shoulderm:0,rowm:0,legext:0,legcurl:0,barbell:1,smith:1,kettlebell:1}}[g],M={'Ноги':0,'Спина':1,'Грудь':2,'Плечи':3,'Кор':4,'Руки':5};
   if(g==='fat')return c.slice().sort((a,b)=>(M[a.m]??9)-(M[b.m]??9));
   if(E)return c.slice().sort((a,b)=>(E[a.e]??2)-(E[b.e]??2));return c};
 const NT=['За 1–2 часа до тренировки — сложные углеводы и немного белка; перед самим подходом не наедайся.','В течение часа после тренировки съешь 25–40 г белка: творог, яйца, курица, рыба или протеин.','Пей воду между подходами: 200–300 мл за подход — обезвоживание на 2% заметно снижает силу.','Распредели белок на 3–4 приёма по 25–40 г — так мышцы синтезируют белок эффективнее.','Овощи и клетчатка в каждый приём пищи помогают сытости и пищеварению.','Сон 7–9 часов — не меньше важен для набора мышц и сжигания жира, чем питание.'];
@@ -349,13 +395,13 @@ function build(S,type){
   if(!c.length)c=LIB.filter(x=>x.e==='bodyweight'&&!x.adv&&!ban.includes(x.m));
   c=gsort(c,S.goal);
   const lim=x=>S.prog[x.n]?.swap&&stepW({e:x.e,w:pw(x)},inv,1)<=pw(x);
-  const ex=top5(c,S.day).map(x=>lim(x)?LIB.find(l=>l.n===S.prog[x.n].swap)||x:x).filter((x,i,a)=>a.indexOf(x)===i).map((x,i)=>({id:t+i,n:x.n,e:x.e,st:x.st,m:x.m,w:clampW({e:x.e,w:pw(x)},inv),s:x.s,r:pr(x),done:null}));
+  const ex=pickEx(c,S.day).map(x=>lim(x)?LIB.find(l=>l.n===S.prog[x.n].swap)||x:x).filter((x,i,a)=>a.indexOf(x)===i).map((x,i)=>({id:t+i,n:x.n,e:x.e,st:x.st,m:x.m,w:clampW({e:x.e,w:pw(x)},inv),s:x.s,r:pr(x),done:null}));
   return {id:t,type,split:sp[0],si:(S.splitIdx+k)%3,ex};
 }
 function init(){const s=fresh0();s.quest=build(s,s.type);return s}
 function fresh0(){
   return {inited:false,name:'Охотник',level:1,xp:0,stats:{str:10,end:10,con:10},
-    inv:{barbell:false,dumbbells:false,pullup:false,bodyweight:true,bench:false,dips:false,kettlebell:false,bands:false,custom:[],barWeight:20,dbHandle:2,plates:{},step:2.5,maxWeight:20,dbMax:2},
+    inv:{barbell:false,dumbbells:false,pullup:false,bodyweight:true,bench:false,dips:false,kettlebell:false,bands:false,rack:false,smith:false,preacher:false,hyper:false,lat:false,row:false,cross:false,legpress:false,legext:false,legcurl:false,pecdeck:false,chestm:false,shoulderm:false,rowm:false,gravit:false,calfm:false,treadmill:false,bike:false,elliptical:false,rower:false,custom:[],barWeight:20,dbHandle:2,plates:{},step:2.5,maxWeight:20,dbMax:2},
     prog:{},history:[],apiKey:'',goal:'general',bg:1,apiKeyVerified:false,wu:null,report:null,meas:[],day:1,yType:'rest',sinceRest:0,lastStrDay:-1,lastMuscles:[],splitIdx:0,mode:'auto',type:'strength',dayDone:false,quest:null,
     streak:0,totalQuests:0,tonnage:0,dayLog:[],mTrain:{},lastMeasTs:Date.now(),lastMeasDay:1,qi:0};
 }
@@ -365,7 +411,7 @@ function demo(){
   s.quest=build(s,s.type);return s;
 }
 function init0(){
-  const inv={barbell:true,dumbbells:true,pullup:true,bodyweight:true,bench:false,dips:false,kettlebell:false,bands:false,custom:[],step:2.5,maxWeight:140,dbMax:40};
+  const inv={barbell:true,dumbbells:true,pullup:true,bodyweight:true,bench:false,dips:false,kettlebell:false,bands:false,rack:false,smith:false,preacher:false,hyper:false,lat:false,row:false,cross:false,legpress:false,legext:false,legcurl:false,pecdeck:false,chestm:false,shoulderm:false,rowm:false,gravit:false,calfm:false,treadmill:false,bike:false,elliptical:false,rower:false,custom:[],step:2.5,maxWeight:140,dbMax:40};
   const prog={'Приседания со штангой':{w:60,r:8},'Жим лёжа':{w:50,r:8},'Подтягивания':{w:0,r:5},'Отжимания':{w:0,r:12}};
   const history=[
     {date:'02.12.2026',ex:[{n:'Приседания со штангой',w:57.5,r:8,done:8},{n:'Жим лёжа',w:47.5,r:8,done:7}]},
@@ -394,7 +440,7 @@ function parseEx(t){t=String(t||'').replace(/```(?:json)?/gi,'').trim();const a=
   for(const ch of t){if(q){if(esc){esc=false;o+=ch}else if(ch==='\\'){esc=true;o+=ch}else if(ch==='"'){q=false;o+=ch}else o+=ch==='\n'||ch==='\r'||ch==='\t'?' ':ch}else{if(ch==='"')q=true;o+=ch}}
   const ex=JSON.parse(o).exercises;if(!Array.isArray(ex))throw new SyntaxError('в ответе нет массива exercises');return ex}
 async function gemini(key,ctx){
-  const prompt='Ты — ИИ-тренер «Системы». Составь тренировку на сегодня. Тип дня: «'+ctx.тип_дня+'». Учитывай поле биометрия (ИМТ, BF%, LBM, статус и вывод) при выборе нагрузки. Подбирай типы упражнений и схему подходов под поле цель_тренировок. Если скамья:false — вместо «Жим лёжа» и «Жим гантелей лёжа» используй «Жим штанги лёжа на полу» и «Жим гантелей лёжа на полу». Вес ставь только из списков допустимые_веса_штанги_кг / допустимые_веса_гантели_кг. В истории done — сумма повторений за все подходы, s — число подходов. Силовой день — 4–5 упражнений; лёгкий прогрев — 2–3 лёгких упражнения (30–40% рабочего веса или свой вес) для вчера уставших мышц. СТРОГО запрещено ставить упражнения на мышечные группы из списка вчерашние_мышцы: не дублируй вчерашние мышцы. Строго учитывай лимиты веса. ОБЯЗАТЕЛЬНО включай в тренировку снаряды из инвентарь_активный (в том числе добавленные пользователем), подходящие по мышечной группе дня; в поле equipment указывай ключ снаряда или точное название пользовательского снаряда. Разнообразь калистенику и включай упражнения на кисти и предплечья (мышцы от локтя до кисти): продвинутые элементы (стойка «жабка» Frog Stand, L-sit, Planche lean, Dead Hang, вис на полотенце, отжимания на пальцах и на тыльной стороне кисти), а также Wrist Curls и Pinch Hold, если они подходят по инвентарю и мышечной группе дня. Для каждого упражнения заполни поле muscles (основные и вспомогательные мышцы) и дай ровно 4 шага instructions: исходное положение, траектория движения, дыхание, главные ошибки. Верни ТОЛЬКО JSON без пояснений: {"exercises":[{"name":"","equipment":"barbell|dumbbells|pullup|bodyweight|bench|dips|kettlebell|bands|название пользовательского снаряда","muscle":"Грудь|Спина|Ноги|Плечи|Руки|Кор","weight":0,"sets":4,"reps":8,"stat":"str|end|con","muscles":{"основные":"большие грудные","вспомогательные":"передние дельты, трицепс"},"instructions":["исходное положение","траектория движения","дыхание","главные ошибки"]}]}. Вес в кг (для собственного веса 0). Учитывай историю: при полном выполнении добавляй шаг веса, при частичном — снижай или сохраняй. Данные: '+JSON.stringify(ctx);
+  const prompt='Ты — ИИ-тренер «Системы». Составь тренировку на сегодня. Тип дня: «'+ctx.тип_дня+'». Учитывай поле биометрия (ИМТ, BF%, LBM, статус и вывод) при выборе нагрузки. Подбирай типы упражнений и схему подходов под поле цель_тренировок. Если в инвентарь_активный отмечены зальные тренажёры, блоки, скамьи и стойки (rack, smith, preacher, hyper, lat, row, cross, legpress, legext, legcurl, pecdeck, chestm, shoulderm, rowm, gravit, calfm) — активно комбинируй базовые упражнения со свободными весами и работу в тренажёрах и блоках под цель_тренировок (набор массы, сила, жиросжигание) и разнообразь выбор день ото дня. СТРОГО ЗАПРЕЩЕНО предлагать упражнения и оборудование, которых нет в списке инвентарь_активный (скамью, раму, машину Смита, блоки и любые тренажёры, если они не отмечены); не придумывай оборудование. Кардио-тренажёры (treadmill, bike, elliptical, rower) — только для разминки и заминки, НЕ включай их в exercises. Для тренажёров вес бери из допустимые_веса_тренажёров_кг (для smith — из допустимые_веса_штанги_кг). Если скамья:false — вместо «Жим лёжа» и «Жим гантелей лёжа» используй «Жим штанги лёжа на полу» и «Жим гантелей лёжа на полу». Вес ставь только из списков допустимые_веса_штанги_кг / допустимые_веса_гантели_кг. В истории done — сумма повторений за все подходы, s — число подходов. Силовой день — 4–5 упражнений; лёгкий прогрев — 2–3 лёгких упражнения (30–40% рабочего веса или свой вес) для вчера уставших мышц. СТРОГО запрещено ставить упражнения на мышечные группы из списка вчерашние_мышцы: не дублируй вчерашние мышцы. Строго учитывай лимиты веса. ОБЯЗАТЕЛЬНО включай в тренировку снаряды из инвентарь_активный (в том числе добавленные пользователем), подходящие по мышечной группе дня; в поле equipment указывай ключ снаряда или точное название пользовательского снаряда. Разнообразь калистенику и включай упражнения на кисти и предплечья (мышцы от локтя до кисти): продвинутые элементы (стойка «жабка» Frog Stand, L-sit, Planche lean, Dead Hang, вис на полотенце, отжимания на пальцах и на тыльной стороне кисти), а также Wrist Curls и Pinch Hold, если они подходят по инвентарю и мышечной группе дня. Для каждого упражнения заполни поле muscles (основные и вспомогательные мышцы) и дай ровно 4 шага instructions: исходное положение, траектория движения, дыхание, главные ошибки. Верни ТОЛЬКО JSON без пояснений: {"exercises":[{"name":"","equipment":"barbell|dumbbells|pullup|bodyweight|bench|dips|kettlebell|bands|rack|smith|preacher|hyper|lat|row|cross|legpress|legext|legcurl|pecdeck|chestm|shoulderm|rowm|gravit|calfm|название пользовательского снаряда","muscle":"Грудь|Спина|Ноги|Плечи|Руки|Кор","weight":0,"sets":4,"reps":8,"stat":"str|end|con","muscles":{"основные":"большие грудные","вспомогательные":"передние дельты, трицепс"},"instructions":["исходное положение","траектория движения","дыхание","главные ошибки"]}]}. Вес в кг (для собственного веса 0). Учитывай историю: при полном выполнении добавляй шаг веса, при частичном — снижай или сохраняй. Данные: '+JSON.stringify(ctx);
   const B='https://generativelanguage.googleapis.com/v1beta/',GM='geminiModel';
   const call=async m=>{const r=await fetch(B+'models/'+m+':generateContent',
     {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:8192,...(m.includes('2.5')?{thinkingConfig:{thinkingBudget:0}}:{})}})});
@@ -443,7 +489,7 @@ const Sensei=({i,bg,onNew})=>{const q=QUOTES[i]||QUOTES[0],b=bg||(i%10)+1,[bad,s
 function Quest({S,up,say,setMode,nextDay,goScan}){
   const [open,setOpen]=useState({}),[rest,setRest]=useState(null),[now,setNow]=useState(Date.now());useEffect(()=>{if(!rest)return;const t=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(t)},[!rest]);useEffect(()=>{if(!rest)return;const t=setInterval(()=>setRest(r=>r&&{...r,qi:nextQuote(),bg:nextBg(),k:(r.k||0)+1}),10000);return()=>clearInterval(t)},[!rest]);const rl=rest?Math.max(0,Math.ceil((rest.end-now)/1000)):0,due=Math.max(S.day-S.lastMeasDay,Math.floor((Date.now()-S.lastMeasTs)/864e5))>=7,q=S.quest,need=S.level*100,done=q.ex.filter(e=>e.done!=null).length;
   const setDone=(i,v)=>up({quest:{...q,ex:q.ex.map((e,j)=>j===i?{...e,done:v}:e)}});
-  const SP=S,QQ=q,wkey=q.type==='recovery'?'Прогрев':q.type==='strength'?SPL[(((q.si??S.splitIdx)%3)+3)%3][0]:null,wuL=wkey?WU[wkey]:null,wc=S.wu&&S.wu.d===S.day?S.wu.c:{},wn=wuL?wuL.filter((_,i)=>wc[i]).length:0;
+  const SP=S,QQ=q,wkey=q.type==='recovery'?'Прогрев':q.type==='strength'?SPL[(((q.si??S.splitIdx)%3)+3)%3][0]:null,wuL=wkey?WU[wkey].concat(cardioWU(S.inv)):null,wc=S.wu&&S.wu.d===S.day?S.wu.c:{},wn=wuL?wuL.filter((_,i)=>wc[i]).length:0;
   const finish=(S1,q1)=>{const S=S1||SP,q=q1||QQ;
     if(S.dayDone){say('[СИСТЕМА]: День уже завершён. Нажмите «Следующий день».');return}
     if(q.type==='rest'){const a=addXp(S,10);up({...a,stats:{...S.stats,con:fmt(S.stats.con+0.3)},sinceRest:0,dayDone:true,report:{qi:nextQuote(),xp:10,lvUp:a.level>S.level,rep:[{n:'День отдыха',m:'Бонус к восстановлению: Телосложение +0.3. Мышцы готовы к следующей нагрузке.',ok:true}]}});say('[СИСТЕМА]: День отдыха завершён. +10 XP.');return}
@@ -580,6 +626,8 @@ function Scanner({S,up,say}){
   </div>`;
 }
 
+const gymPreset=inv=>{const p=Object.fromEntries(GYMON.map(k=>[k,true]));if(!hasPl(inv)){p.plates={...GYMPL};p.barWeight=20;p.dbHandle=2}return p};
+const homePreset=()=>({...Object.fromEntries(HOMEOFF.map(k=>[k,false])),bodyweight:true});
 function Inventory({S,setInv,part}){
   const [nm,setNm]=useState(''),[mu,setMu]=useState('Все');
   const add=()=>{const n=nm.trim().slice(0,30),cu=S.inv.custom;if(!n||cu.some(c=>c.name.toLowerCase()===n.toLowerCase()))return;setInv({custom:[...cu,{name:n,muscle:mu,on:true}]});setNm('')};
@@ -589,7 +637,9 @@ function Inventory({S,setInv,part}){
     <span class=${'w-10 h-5 rounded-full relative '+(inv[k]?'bg-emerald-500/60':'bg-slate-700')}><span class="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all" style=${{left:inv[k]?'22px':'2px'}}></span></span></button>`;
   return html`<div>
     <div class="font-bold tracking-widest text-cyan-300 glow mb-3">ИНВЕНТАРЬ</div>
-    ${(!part||part==='eq')&&html`<div>${EQS.map(tg)}
+    ${(!part||part==='eq')&&html`<div>
+    <div class='pn pv p-3 mb-3'><div class='text-xs text-violet-200 mb-2'>БЫСТРЫЕ ПРЕСЕТЫ</div><div class='grid grid-cols-2 gap-2'><button class='btn btnp text-xs' onClick=${()=>setInv(gymPreset(inv))}>Тренажёрный зал (Всё)</button><button class='btn text-xs' onClick=${()=>setInv(homePreset())}>Дом (База)</button></div><div class='text-[11px] text-slate-500 mt-2'>Зал включает штангу, гантели, скамьи, рамы, блоки, тренажёры, турник и брусья. Дом выключает скамьи и зальные тренажёры. Блины, гиря, резинки, кардио и свой инвентарь не меняются.</div></div>
+    ${EQG.map(([ti,ks])=>html`<div key=${ti}><div class='text-[11px] text-cyan-300 font-bold tracking-widest mt-3 mb-2'>${ti.toUpperCase()}</div>${ks.map(tg)}</div>`)}
     ${inv.custom.map((c,i)=>html`<div key=${c.name} class=${'pn w-full p-3 mb-2 flex justify-between items-center '+(c.on?'ok':'')}>
       <button class='text-left flex-1' onClick=${()=>setInv({custom:inv.custom.map((x,j)=>j===i?{...x,on:!x.on}:x)})}><span class=${c.on?'text-emerald-200 font-bold':'text-slate-400'}>${c.name}</span> <span class='text-[11px] text-slate-500'>· ${c.muscle==='Все'?'все группы':c.muscle}</span></button>
       <button class='btn text-xs' onClick=${()=>setInv({custom:inv.custom.filter((x,j)=>j!==i)})}>✕</button></div>`)}
@@ -598,10 +648,10 @@ function Inventory({S,setInv,part}){
       <div class='flex flex-wrap gap-2 mt-2'>${['Все',...MUS].map(g=>html`<button key=${g} class=${'btn text-[11px] '+(mu===g?'btnp':'')} onClick=${()=>setMu(g)}>${g==='Все'?'Все группы':g}</button>`)}</div>
       <button class='btn btnp w-full mt-3' onClick=${add}>Добавить</button></div></div>`}
     ${(!part||part==='plates')&&html`<div class='pn pv p-4 mt-4'><div class='text-xs text-violet-200 mb-3'>ГРИФЫ И БЛИНЫ</div>
-      ${!(inv.barbell||inv.dumbbells)&&html`<div class='text-xs text-slate-400'>Включите штангу или гантели, чтобы настроить блины.</div>`}
-      ${(inv.barbell||inv.dumbbells)&&html`<div>
+      ${!(inv.barbell||inv.dumbbells||inv.smith)&&html`<div class='text-xs text-slate-400'>Включите штангу или гантели, чтобы настроить блины.</div>`}
+      ${(inv.barbell||inv.dumbbells||inv.smith)&&html`<div>
         <div class='grid grid-cols-2 gap-3 mb-3'>
-          ${inv.barbell&&html`<label class='text-xs text-slate-400'>Вес голого грифа штанги (без блинов), кг<input inputmode='decimal' defaultValue=${inv.barWeight} onBlur=${e=>setInv({barWeight:Math.max(0,parseFloat(e.target.value.replace(',','.'))||0)})}/></label>`}
+          ${(inv.barbell||inv.smith)&&html`<label class='text-xs text-slate-400'>Вес голого грифа штанги (без блинов), кг<input inputmode='decimal' defaultValue=${inv.barWeight} onBlur=${e=>setInv({barWeight:Math.max(0,parseFloat(e.target.value.replace(',','.'))||0)})}/></label>`}
           ${inv.dumbbells&&html`<label class='text-xs text-slate-400'>Вес голой рукоятки одной гантели (без блинов), кг<input inputmode='decimal' defaultValue=${inv.dbHandle} onBlur=${e=>setInv({dbHandle:Math.max(0,parseFloat(e.target.value.replace(',','.'))||0)})}/></label>`}</div>
         <div class='text-[11px] text-slate-500 mb-3'>Указывайте вес именно пустого снаряда, без учёта дисков: блины добавляются ниже.</div>
         ${PL.map(d=>html`<div key=${d} class='flex items-center gap-2 mb-2'><div class='w-16 text-sm text-cyan-200'>${d} кг</div>
@@ -717,9 +767,9 @@ function App(){
     if(!S.apiKey.trim()){local('[СИСТЕМА]: Ключ не найден. Локальный генератор создал новый квест.');return}
     setBusy(true);
     try{
-      const ban=S.lastStrDay===S.day-1?S.lastMuscles:[],res=await gemini(S.apiKey.trim(),{замеры:S.meas.slice(-2),инвентарь_активный:activeEq(S.inv),лимиты:{шаг_кг:S.inv.step,макс_штанга_кг:S.inv.maxWeight,макс_гантель_кг:S.inv.dbMax},биометрия:anthro(S.meas[S.meas.length-1]).ctx,цель_тренировок:(GOALS[S.goal]||GOALS.general)[0]+': '+(GOALS[S.goal]||GOALS.general)[1],скамья:!!S.inv.bench,допустимые_веса_штанги_кг:getAchievableWeights('barbell',S.inv),допустимые_веса_гантели_кг:getAchievableWeights('dumbbells',S.inv),последние_тренировки:S.history.slice(-3),рабочие_веса:S.prog,тип_дня:S.type==='recovery'?'лёгкий прогрев':'силовой',вчерашние_мышцы:ban,последние_силовые_мышцы:S.lastMuscles});
+      const ban=S.lastStrDay===S.day-1?S.lastMuscles:[],res=await gemini(S.apiKey.trim(),{замеры:S.meas.slice(-2),инвентарь_активный:activeEq(S.inv),лимиты:{шаг_кг:S.inv.step,макс_штанга_кг:S.inv.maxWeight,макс_гантель_кг:S.inv.dbMax},биометрия:anthro(S.meas[S.meas.length-1]).ctx,цель_тренировок:(GOALS[S.goal]||GOALS.general)[0]+': '+(GOALS[S.goal]||GOALS.general)[1],скамья:!!S.inv.bench,допустимые_веса_штанги_кг:getAchievableWeights('barbell',S.inv),допустимые_веса_гантели_кг:getAchievableWeights('dumbbells',S.inv),допустимые_веса_тренажёров_кг:{блоки_и_рычажные_шаг_5:getAchievableWeights('lat',S.inv),платформа_и_икры_шаг_10:getAchievableWeights('legpress',S.inv)},последние_тренировки:S.history.slice(-3),рабочие_веса:S.prog,тип_дня:S.type==='recovery'?'лёгкий прогрев':'силовой',вчерашние_мышцы:ban,последние_силовые_мышцы:S.lastMuscles});
       const t=Date.now();
-      const rec=S.type==='recovery',ex=res.ex.map(x=>({...x,equipment:eqOf(S.inv,x.equipment),muscle:MUS.includes(x.muscle)?x.muscle:'Кор'})).filter(x=>x.equipment&&(rec||!ban.includes(x.muscle))).slice(0,rec?3:5).map((x,i)=>({id:t+i,n:flN(S.inv,String(x.name)),e:x.equipment,m:MUS.includes(x.muscle)?x.muscle:'Кор',light:rec,
+      const rec=S.type==='recovery',ex=res.ex.map(x=>({...x,equipment:eqOf(S.inv,x.equipment),muscle:MUS.includes(x.muscle)?x.muscle:'Кор'})).filter(x=>x.equipment&&nameOk(S.inv,String(x.name))&&(rec||!ban.includes(x.muscle))).slice(0,rec?3:5).map((x,i)=>({id:t+i,n:flN(S.inv,String(x.name)),e:x.equipment,m:MUS.includes(x.muscle)?x.muscle:'Кор',light:rec,
         st:rec?'end':['str','end','con'].includes(x.stat)?x.stat:'str',w:clampW({e:x.equipment,w:+x.weight||0},S.inv),
         s:cl(+x.sets||3,1,6),r:cl(+x.reps||8,3,30),ins:normIns(x.instructions),mus:normMus(x.muscles),done:null}));
       if(ex.length<(rec?2:3))throw new Error('мало упражнений');
