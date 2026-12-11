@@ -46,7 +46,7 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
-const APP_VERSION="1.1.5",LUC='lastUpdateCheck';
+const APP_VERSION="1.2.0",LUC='lastUpdateCheck';
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
 target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
@@ -292,6 +292,19 @@ function planType(S,mode){
   if(S.yType==='recovery'&&S.sinceRest>=3)return 'rest';
   return 'strength';
 }
+const GOALS={general:['Общая форма','сбалансированная тренировка всего тела',90,0],fat:['Снизить вес','снижение веса и жировой массы: упор на крупные мышечные группы (ноги, спина, грудь), многосуставные упражнения, короткий отдых',45,-0.2],strength:['Набор силы','рост максимальной силы: базовые упражнения со штангой и тяжёлыми снарядами, меньше повторов, длинный отдых',120,0.05],mass:['Мышечная масса','гипертрофия: гантели и умеренные веса, 8–12 повторов, объём на все мышцы, отдых 60–90 секунд',90,0.12]};
+const gsort=(c,g)=>{const E={strength:{barbell:0,kettlebell:1,dumbbells:1},mass:{dumbbells:0,barbell:1,kettlebell:1}}[g],M={'Ноги':0,'Спина':1,'Грудь':2,'Плечи':3,'Кор':4,'Руки':5};
+  if(g==='fat')return c.slice().sort((a,b)=>(M[a.m]??9)-(M[b.m]??9));
+  if(E)return c.slice().sort((a,b)=>(E[a.e]??2)-(E[b.e]??2));return c};
+const NT=['За 1–2 часа до тренировки — сложные углеводы и немного белка; перед самим подходом не наедайся.','В течение часа после тренировки съешь 25–40 г белка: творог, яйца, курица, рыба или протеин.','Пей воду между подходами: 200–300 мл за подход — обезвоживание на 2% заметно снижает силу.','Распредели белок на 3–4 приёма по 25–40 г — так мышцы синтезируют белок эффективнее.','Овощи и клетчатка в каждый приём пищи помогают сытости и пищеварению.','Сон 7–9 часов — не меньше важен для набора мышц и сжигания жира, чем питание.'];
+function nutri(S,tn){const m=S.meas[S.meas.length-1],a=anthro(m),F=Number.isFinite,g=GOALS[S.goal]||GOALS.general,w=+m?.w,L=[];
+  if(!F(w))return ['Добавь замеры в «Сканере» — Система рассчитает белок и калории под твои показатели.',NT[tn%NT.length]];
+  const base=F(a.lbm)?a.lbm:w*0.8,p1=Math.round(base*(S.goal==='fat'?2.2:2)),p2=Math.round(base*2.4);
+  L.push('Белок: '+p1+'–'+p2+' г в день (по сухой массе '+base.toFixed(0)+' кг).');
+  const tdee=Math.round((370+21.6*base)*1.55/10)*10,tg=Math.round(tdee*(1+g[3])/10)*10;
+  L.push('Калории: ≈ '+tg+' ккал/день (поддержка ≈ '+tdee+'; цель «'+g[0]+'»: '+(g[3]<0?'дефицит ~'+Math.round(-g[3]*100)+'%':g[3]>0?'профицит ~'+Math.round(g[3]*100)+'%':'на уровне поддержки')+'). Оценка приблизительная.');
+  if(F(a.bf)){const b=a.bf;L.push(b>=25?'BF '+b.toFixed(1)+'%: приоритет — умеренный дефицит, белок и шаги; сладкое и жидкие калории сократи.':b>=18?'BF '+b.toFixed(1)+'%: держи белок высоким, сложные углеводы — вокруг тренировки.':b>=10?'BF '+b.toFixed(1)+'%: хороший рельеф, не опускай калории слишком низко, чтобы не терять мышцы.':'BF '+b.toFixed(1)+'%: очень низкий жир — следи за калориями, жирами и восстановлением.')}
+  L.push(NT[tn%NT.length]);return L}
 function build(S,type){
   const inv=S.inv,t=Date.now();
   if(type==='rest')return {id:t,type,ex:[]};
@@ -311,6 +324,7 @@ function build(S,type){
   let c=pool.filter(x=>sp[1].includes(x.m)&&!ban.includes(x.m));
   if(c.length<3)c=c.concat(pool.filter(x=>!c.includes(x)&&!ban.includes(x.m)&&!sp[1].includes(x.m)));
   if(!c.length)c=LIB.filter(x=>x.e==='bodyweight'&&!x.adv&&!ban.includes(x.m));
+  c=gsort(c,S.goal);
   const lim=x=>S.prog[x.n]?.swap&&stepW({e:x.e,w:pw(x)},inv,1)<=pw(x);
   const ex=top5(c,S.day).map(x=>lim(x)?LIB.find(l=>l.n===S.prog[x.n].swap)||x:x).filter((x,i,a)=>a.indexOf(x)===i).map((x,i)=>({id:t+i,n:x.n,e:x.e,st:x.st,m:x.m,w:clampW({e:x.e,w:pw(x)},inv),s:x.s,r:pr(x),done:null}));
   return {id:t,type,split:sp[0],si:(S.splitIdx+k)%3,ex};
@@ -319,7 +333,7 @@ function init(){const s=fresh0();s.quest=build(s,s.type);return s}
 function fresh0(){
   return {inited:false,name:'Охотник',level:1,xp:0,stats:{str:10,end:10,con:10},
     inv:{barbell:false,dumbbells:false,pullup:false,bodyweight:true,bench:false,dips:false,kettlebell:false,bands:false,custom:[],barWeight:20,dbHandle:2,plates:{},step:2.5,maxWeight:20,dbMax:2},
-    prog:{},history:[],apiKey:'',bg:1,apiKeyVerified:false,wu:null,report:null,meas:[],day:1,yType:'rest',sinceRest:0,lastStrDay:-1,lastMuscles:[],splitIdx:0,mode:'auto',type:'strength',dayDone:false,quest:null,
+    prog:{},history:[],apiKey:'',goal:'general',bg:1,apiKeyVerified:false,wu:null,report:null,meas:[],day:1,yType:'rest',sinceRest:0,lastStrDay:-1,lastMuscles:[],splitIdx:0,mode:'auto',type:'strength',dayDone:false,quest:null,
     streak:0,totalQuests:0,tonnage:0,dayLog:[],mTrain:{},lastMeasTs:Date.now(),lastMeasDay:1,qi:0};
 }
 function demo(){
@@ -357,7 +371,7 @@ function parseEx(t){t=String(t||'').replace(/```(?:json)?/gi,'').trim();const a=
   for(const ch of t){if(q){if(esc){esc=false;o+=ch}else if(ch==='\\'){esc=true;o+=ch}else if(ch==='"'){q=false;o+=ch}else o+=ch==='\n'||ch==='\r'||ch==='\t'?' ':ch}else{if(ch==='"')q=true;o+=ch}}
   const ex=JSON.parse(o).exercises;if(!Array.isArray(ex))throw new SyntaxError('в ответе нет массива exercises');return ex}
 async function gemini(key,ctx){
-  const prompt='Ты — ИИ-тренер «Системы». Составь тренировку на сегодня. Тип дня: «'+ctx.тип_дня+'». Учитывай поле биометрия (ИМТ, BF%, LBM, статус и вывод) при выборе нагрузки. Если скамья:false — вместо «Жим лёжа» и «Жим гантелей лёжа» используй «Жим штанги лёжа на полу» и «Жим гантелей лёжа на полу». Вес ставь только из списков допустимые_веса_штанги_кг / допустимые_веса_гантели_кг. В истории done — сумма повторений за все подходы, s — число подходов. Силовой день — 4–5 упражнений; лёгкий прогрев — 2–3 лёгких упражнения (30–40% рабочего веса или свой вес) для вчера уставших мышц. СТРОГО запрещено ставить упражнения на мышечные группы из списка вчерашние_мышцы: не дублируй вчерашние мышцы. Строго учитывай лимиты веса. ОБЯЗАТЕЛЬНО включай в тренировку снаряды из инвентарь_активный (в том числе добавленные пользователем), подходящие по мышечной группе дня; в поле equipment указывай ключ снаряда или точное название пользовательского снаряда. Разнообразь калистенику и включай упражнения на кисти и предплечья (мышцы от локтя до кисти): продвинутые элементы (стойка «жабка» Frog Stand, L-sit, Planche lean, Dead Hang, вис на полотенце, отжимания на пальцах и на тыльной стороне кисти), а также Wrist Curls и Pinch Hold, если они подходят по инвентарю и мышечной группе дня. Для каждого упражнения заполни поле muscles (основные и вспомогательные мышцы) и дай ровно 4 шага instructions: исходное положение, траектория движения, дыхание, главные ошибки. Верни ТОЛЬКО JSON без пояснений: {"exercises":[{"name":"","equipment":"barbell|dumbbells|pullup|bodyweight|bench|dips|kettlebell|bands|название пользовательского снаряда","muscle":"Грудь|Спина|Ноги|Плечи|Руки|Кор","weight":0,"sets":4,"reps":8,"stat":"str|end|con","muscles":{"основные":"большие грудные","вспомогательные":"передние дельты, трицепс"},"instructions":["исходное положение","траектория движения","дыхание","главные ошибки"]}]}. Вес в кг (для собственного веса 0). Учитывай историю: при полном выполнении добавляй шаг веса, при частичном — снижай или сохраняй. Данные: '+JSON.stringify(ctx);
+  const prompt='Ты — ИИ-тренер «Системы». Составь тренировку на сегодня. Тип дня: «'+ctx.тип_дня+'». Учитывай поле биометрия (ИМТ, BF%, LBM, статус и вывод) при выборе нагрузки. Подбирай типы упражнений и схему подходов под поле цель_тренировок. Если скамья:false — вместо «Жим лёжа» и «Жим гантелей лёжа» используй «Жим штанги лёжа на полу» и «Жим гантелей лёжа на полу». Вес ставь только из списков допустимые_веса_штанги_кг / допустимые_веса_гантели_кг. В истории done — сумма повторений за все подходы, s — число подходов. Силовой день — 4–5 упражнений; лёгкий прогрев — 2–3 лёгких упражнения (30–40% рабочего веса или свой вес) для вчера уставших мышц. СТРОГО запрещено ставить упражнения на мышечные группы из списка вчерашние_мышцы: не дублируй вчерашние мышцы. Строго учитывай лимиты веса. ОБЯЗАТЕЛЬНО включай в тренировку снаряды из инвентарь_активный (в том числе добавленные пользователем), подходящие по мышечной группе дня; в поле equipment указывай ключ снаряда или точное название пользовательского снаряда. Разнообразь калистенику и включай упражнения на кисти и предплечья (мышцы от локтя до кисти): продвинутые элементы (стойка «жабка» Frog Stand, L-sit, Planche lean, Dead Hang, вис на полотенце, отжимания на пальцах и на тыльной стороне кисти), а также Wrist Curls и Pinch Hold, если они подходят по инвентарю и мышечной группе дня. Для каждого упражнения заполни поле muscles (основные и вспомогательные мышцы) и дай ровно 4 шага instructions: исходное положение, траектория движения, дыхание, главные ошибки. Верни ТОЛЬКО JSON без пояснений: {"exercises":[{"name":"","equipment":"barbell|dumbbells|pullup|bodyweight|bench|dips|kettlebell|bands|название пользовательского снаряда","muscle":"Грудь|Спина|Ноги|Плечи|Руки|Кор","weight":0,"sets":4,"reps":8,"stat":"str|end|con","muscles":{"основные":"большие грудные","вспомогательные":"передние дельты, трицепс"},"instructions":["исходное положение","траектория движения","дыхание","главные ошибки"]}]}. Вес в кг (для собственного веса 0). Учитывай историю: при полном выполнении добавляй шаг веса, при частичном — снижай или сохраняй. Данные: '+JSON.stringify(ctx);
   const B='https://generativelanguage.googleapis.com/v1beta/',GM='geminiModel';
   const call=async m=>{const r=await fetch(B+'models/'+m+':generateContent',
     {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:8192,...(m.includes('2.5')?{thinkingConfig:{thinkingBudget:0}}:{})}})});
@@ -428,12 +442,13 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
     say((sw?'[СИСТЕМА]: Достигнут предел веса снаряда. Активирована калистеническая прогрессия сложности. ':'[СИСТЕМА]: ')+'Квест завершён. Получено '+tx+' XP.'+(lv>S.level?' УРОВЕНЬ ПОВЫШЕН: '+lv+'!':''));
     window.scrollTo({top:0,behavior:'smooth'});
   };
+  const startRest=(nx,small,set)=>{const g=GOALS[S.goal]||GOALS.general;setNow(Date.now());setRest({end:Date.now()+1000*(small?Math.min(60,g[2]):g[2]),qi:nextQuote(),bg:nextBg(),tip:TIPS[Math.floor(Math.random()*TIPS.length)],tn:Math.floor(Math.random()*NT.length),nx:nx.n,nw:nx.w,ne:nx.e,pl:platesFor(nx,S.inv),set,k:0})};
   const finishEx=i=>{const e=q.ex[i];if(e.fin||e.done==null||S.dayDone)return;
     const rec=q.type==='recovery'||e.light,v=rec?evalL(e):evalEx(e,S.inv),a=addXp(S,v.xp),stats={...S.stats},prog={...S.prog};
     if(rec)stats.end=fmt(stats.end+v.en);else{stats[e.st]=fmt(stats[e.st]+v.sg);prog[e.n]={w:v.w,r:v.r,swap:v.swp}}
     const q2={...q,ex:q.ex.map((x,k)=>k!==i?x:{...x,fin:true,xpv:v.xp,rm:v.m,ok:!!v.ok,sw:!!v.sw})},left=q2.ex.filter(x=>!x.fin);
     up({...a,stats,prog,quest:q2});say('[СИСТЕМА]: «'+e.n+'» закрыто. +'+v.xp+' XP.');
-    if(left.length){const nx=left[0];setNow(Date.now());setRest({end:Date.now()+1000*(rec||['Руки','Кор'].includes(e.m)||e.n==='Подъём гантелей в стороны'?60:90),qi:nextQuote(),bg:nextBg(),tip:TIPS[Math.floor(Math.random()*TIPS.length)],nx:nx.n,nw:nx.w,ne:nx.e,pl:platesFor(nx,S.inv),k:0})}
+    if(left.length){const nx=left[0];startRest(nx,rec||['Руки','Кор'].includes(e.m)||e.n==='Подъём гантелей в стороны')}
     else finish({...S,...a,stats,prog,quest:q2},q2)};
   const setSet=(i,j,v)=>up({quest:{...q,ex:q.ex.map((e,k)=>{if(k!==i)return e;const a=ssOf(e);a[j]=v;return {...e,sets:a,done:a.every(x=>x==null)?null:a.reduce((p,x)=>p+(x||0),0)}})}});
   const allSets=(i,v)=>up({quest:{...q,ex:q.ex.map((e,k)=>k!==i?e:{...e,sets:Array(e.s).fill(v),done:v==null?null:v*e.s})}});
@@ -457,17 +472,18 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
           <button class="btn" onClick=${sp(()=>setSet(i,j,Math.max(0,(v??e.r)-1)))}><${Ic} n="minus" c="w-4 h-4"/></button>
           <div class="flex-1 text-center text-sm">${v==null?'—':v} / ${e.r} повт.</div>
           <button class="btn" onClick=${sp(()=>setSet(i,j,Math.min(e.r,(v??-1)+1)))}><${Ic} n="plus" c="w-4 h-4"/></button>
-          <button class="btn btng" onClick=${sp(()=>setSet(i,j,e.r))}><${Ic} n="check" c="w-4 h-4"/></button></div>`)}
+          <button class="btn btng" onClick=${sp(()=>{setSet(i,j,e.r);if(j<e.s-1&&!e.fin)startRest(e,q.type==='recovery'||e.light||['Руки','Кор'].includes(e.m),{n:j+2,of:e.s})})}><${Ic} n="check" c="w-4 h-4"/></button></div>`)}
         </div>${e.fin?html`<div class="text-emerald-300 mt-2">✓ Завершено · +${e.xpv} XP · ${e.rm}</div>`:html`<div class="flex gap-2 mt-1">${d!=null&&html`<button class="btn text-xs" onClick=${sp(()=>allSets(i,null))}>Сбросить</button>`}<button class="btn btng flex-1 text-xs" disabled=${d==null} onClick=${sp(()=>finishEx(i))}>Завершить упражнение</button></div>`}</div>`}</div>`;
   };
   return html`<div>
     ${rest&&html`<div class="fixed inset-0 z-50 flex items-center justify-center p-4" style=${{background:'rgba(2,4,12,.85)'}}><div class="pn pv max-w-md w-full p-4 max-h-full overflow-y-auto">
-      <div class="font-bold text-violet-200 mb-2">[СИСТЕМА]: Фаза восстановления между квестами</div>
+      <div class="font-bold text-violet-200 mb-2">[СИСТЕМА]: Фаза восстановления ${rest.set?'между подходами':'между упражнениями'}</div>
       <div class="pn p-3 mb-3"><div class="text-[11px] text-cyan-300 font-bold tracking-widest">ПОЛЕ 1 · ВОССТАНОВЛЕНИЕ И ПОДГОТОВКА</div>
       <div class="text-center text-5xl font-black glow my-3">${rl>0?Math.floor(rl/60)+':'+String(rl%60).padStart(2,'0'):'ГОТОВО'}</div>
       <div class="grid grid-cols-2 gap-2 mb-3"><button class="btn" onClick=${()=>setRest({...rest,end:Math.max(rest.end,Date.now())+30000})}>[ +30 сек ]</button><button class="btn btnp" onClick=${()=>setRest(null)}>${rl>0?'[ Пропустить отдых ]':'[ К следующему ]'}</button></div>
-      <div class="text-xs text-slate-200 mb-2">Совет Системы: ${rest.tip}</div><div class="pn pv p-2 text-xs text-slate-200"><div class="text-[10px] text-slate-400">СЛЕДУЮЩЕЕ УПРАЖНЕНИЕ</div><div class="font-bold text-cyan-100">${rest.nx}</div><div class="text-slate-300">Целевой вес: ${rest.nw>0?fmt(rest.nw)+' кг'+(rest.ne==='dumbbells'&&!/Pinch/.test(rest.nx)?' (одна гантель)':''):'свой вес'}</div>${rest.pl&&html`<div class="text-slate-400 mt-1">Навесить сейчас: ${rest.pl}</div>`}</div></div>
-      <div class="pn pv p-3"><div class="flex justify-between text-[10px] mb-1"><span class="text-violet-200 font-bold tracking-widest">ПОЛЕ 2 · НАСТАВЛЕНИЕ СЕНСЕЯ</span><span class="text-slate-500">смена каждые 10 сек</span></div><div class="h-1 rounded bg-slate-800 overflow-hidden mb-2"><div key=${rest.k} class="h-full" style=${{background:'linear-gradient(90deg,#22d3ee,#a78bfa)',animation:'qb 10s linear forwards'}}></div></div><${Sensei} i=${rest.qi} bg=${rest.bg}/></div></div></div>`}
+      <div class="text-xs text-slate-200 mb-2">Совет Системы: ${rest.tip}</div><div class="pn pv p-2 text-xs text-slate-200"><div class="text-[10px] text-slate-400">${rest.set?'СЛЕДУЮЩИЙ ПОДХОД: '+rest.set.n+' из '+rest.set.of:'СЛЕДУЮЩЕЕ УПРАЖНЕНИЕ'}</div><div class="font-bold text-cyan-100">${rest.nx}</div><div class="text-slate-300">Целевой вес: ${rest.nw>0?fmt(rest.nw)+' кг'+(rest.ne==='dumbbells'&&!/Pinch/.test(rest.nx)?' (одна гантель)':''):'свой вес'}</div>${rest.pl&&html`<div class="text-slate-400 mt-1">Навесить сейчас: ${rest.pl}</div>`}</div></div>
+      <div class="pn pv p-3"><div class="flex justify-between text-[10px] mb-1"><span class="text-violet-200 font-bold tracking-widest">ПОЛЕ 2 · НАСТАВЛЕНИЕ СЕНСЕЯ</span><span class="text-slate-500">смена каждые 10 сек</span></div><div class="h-1 rounded bg-slate-800 overflow-hidden mb-2"><div key=${rest.k} class="h-full" style=${{background:'linear-gradient(90deg,#22d3ee,#a78bfa)',animation:'qb 10s linear forwards'}}></div></div><${Sensei} i=${rest.qi} bg=${rest.bg}/></div>
+      <div class="pn p-3 mt-3"><div class="text-[10px] text-emerald-300 font-bold tracking-widest mb-1">ПОЛЕ 3 · ПИТАНИЕ ПОД ТВОИ ПОКАЗАТЕЛИ</div><div class="text-xs text-slate-200 space-y-1">${nutri(S,rest.tn||0).map((x,k)=>html`<div key=${k}>• ${x}</div>`)}</div></div></div></div>`}
     <div class="pn p-4 mb-4">
       <div class="flex items-center gap-4">
         <div class="pn pv w-16 h-16 flex flex-col items-center justify-center"><div class="text-[10px] text-violet-300">РАНГ</div><div class="text-3xl font-black glow">${rankOf(S.level)}</div></div>
@@ -514,12 +530,14 @@ function Scanner({S,up,say}){
     for(const[k]of F){const v=parseFloat(String(f[k]).replace(',','.'));if(!(v>0)){say('[СИСТЕМА]: Некорректное значение в поле замера.');return}m[k]=v}
     if(last)setWk(weekly(last,m));up({meas:[...S.meas,m],lastMeasTs:Date.now(),lastMeasDay:S.day});say('[СИСТЕМА]: Замер сохранён. Данные игрока обновлены.');
   };
+  const setGoal=k=>{const q=S.quest,fresh=q&&q.type!=='rest'&&!S.dayDone&&q.ex.every(e=>e.done==null&&!e.fin);up(fresh?{goal:k,quest:build({...S,goal:k},S.type)}:{goal:k});say('[СИСТЕМА]: Цель: «'+GOALS[k][0]+'».'+(fresh?' Квест перестроен под цель.':' Применится к следующему квесту.'))};
   const dl=(k,a,b)=>{if(!a)return null;const d=fmt(b[k]-a[k]);if(d===0)return html`<span class="text-slate-500">±0</span>`;
     const g=good[k]===0?0:(d*good[k]>0?1:-1);
     return html`<span class=${g>0?'text-emerald-300':g<0?'text-rose-300':'text-cyan-300'}>${d>0?'+':''}${d}</span>`};
   const b=bmi(last);
   return html`<div>
     <div class="font-bold tracking-widest text-cyan-300 glow mb-3">СКАНЕР ИГРОКА</div>
+    <div class="pn pv p-3 mb-4"><div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-2">ЦЕЛЬ ТРЕНИРОВОК</div><div class="grid grid-cols-2 gap-2">${Object.entries(GOALS).map(([k,v])=>html`<button key=${k} class=${'btn text-xs '+((S.goal||'general')===k?'btnp':'')} onClick=${()=>setGoal(k)}>${v[0]}</button>`)}</div><div class="text-[11px] text-slate-400 mt-2">${(GOALS[S.goal]||GOALS.general)[1]}. От цели зависят выбор упражнений, время отдыха и питание.</div></div>
     ${wk&&html`<${WkBox} w=${wk}/>`}
     <details class='pn p-3 mb-4 text-xs'><summary class='cursor-pointer text-cyan-200 font-bold'>Как правильно снимать мерки лентой</summary><div class='mt-2 space-y-2 text-slate-300'>${MF.slice(1).map(([k,l,u,h])=>html`<div key=${k}><span class='text-violet-200'>${l}:</span> ${h}</div>`)}</div></details>
     <div class="pn p-4 mb-4 flex items-center justify-between">
@@ -676,7 +694,7 @@ function App(){
     if(!S.apiKey.trim()){local('[СИСТЕМА]: Ключ не найден. Локальный генератор создал новый квест.');return}
     setBusy(true);
     try{
-      const ban=S.lastStrDay===S.day-1?S.lastMuscles:[],res=await gemini(S.apiKey.trim(),{замеры:S.meas.slice(-2),инвентарь_активный:activeEq(S.inv),лимиты:{шаг_кг:S.inv.step,макс_штанга_кг:S.inv.maxWeight,макс_гантель_кг:S.inv.dbMax},биометрия:anthro(S.meas[S.meas.length-1]).ctx,скамья:!!S.inv.bench,допустимые_веса_штанги_кг:getAchievableWeights('barbell',S.inv),допустимые_веса_гантели_кг:getAchievableWeights('dumbbells',S.inv),последние_тренировки:S.history.slice(-3),рабочие_веса:S.prog,тип_дня:S.type==='recovery'?'лёгкий прогрев':'силовой',вчерашние_мышцы:ban,последние_силовые_мышцы:S.lastMuscles});
+      const ban=S.lastStrDay===S.day-1?S.lastMuscles:[],res=await gemini(S.apiKey.trim(),{замеры:S.meas.slice(-2),инвентарь_активный:activeEq(S.inv),лимиты:{шаг_кг:S.inv.step,макс_штанга_кг:S.inv.maxWeight,макс_гантель_кг:S.inv.dbMax},биометрия:anthro(S.meas[S.meas.length-1]).ctx,цель_тренировок:(GOALS[S.goal]||GOALS.general)[0]+': '+(GOALS[S.goal]||GOALS.general)[1],скамья:!!S.inv.bench,допустимые_веса_штанги_кг:getAchievableWeights('barbell',S.inv),допустимые_веса_гантели_кг:getAchievableWeights('dumbbells',S.inv),последние_тренировки:S.history.slice(-3),рабочие_веса:S.prog,тип_дня:S.type==='recovery'?'лёгкий прогрев':'силовой',вчерашние_мышцы:ban,последние_силовые_мышцы:S.lastMuscles});
       const t=Date.now();
       const rec=S.type==='recovery',ex=res.ex.map(x=>({...x,equipment:eqOf(S.inv,x.equipment),muscle:MUS.includes(x.muscle)?x.muscle:'Кор'})).filter(x=>x.equipment&&(rec||!ban.includes(x.muscle))).slice(0,rec?3:5).map((x,i)=>({id:t+i,n:flN(S.inv,String(x.name)),e:x.equipment,m:MUS.includes(x.muscle)?x.muscle:'Кор',light:rec,
         st:rec?'end':['str','end','con'].includes(x.stat)?x.stat:'str',w:clampW({e:x.equipment,w:+x.weight||0},S.inv),
