@@ -46,7 +46,7 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
-const APP_VERSION="1.3.0",LUC='lastUpdateCheck';
+const APP_VERSION="1.3.1",LUC='lastUpdateCheck';
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
 target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
@@ -84,6 +84,13 @@ const MACH=['lat','row','cross','legpress','legext','legcurl','pecdeck','chestm'
 const GYMK=['bench','rack','smith','preacher','hyper',...MACH,'gravit'],HOMEOFF=GYMK,GYMON=['barbell','dumbbells','pullup','dips','bodyweight',...GYMK];
 const GYMPL={0.5:0,1.25:4,2.5:4,5:4,10:4,15:0,20:4};
 const hasPl=inv=>Object.values(inv.plates||{}).some(v=>+v>0);
+const GYMLIST=[...GYMK,...CARDIO],GYMCORE=['rack','smith','preacher','hyper',...MACH,'gravit'];
+const tog=inv=>Object.fromEntries(EQS.map(k=>[k,!!inv[k]]));
+const withProf=s=>{const m=s.inventoryMode;if(s.homeInventory&&s.gymInventory&&(m==='home'||m==='gym'))return s;
+  const cur=tog(s.inv),gym=GYMCORE.some(k=>cur[k]),md=(m==='home'||m==='gym')?m:(gym?'gym':'home');
+  const home=s.homeInventory||{...cur,...Object.fromEntries(GYMLIST.map(k=>[k,false])),bench:gym?false:cur.bench};
+  const full={...cur,...Object.fromEntries(GYMON.map(k=>[k,true])),...Object.fromEntries(CARDIO.map(k=>[k,true]))};
+  return {...s,inventoryMode:md,homeInventory:home,gymInventory:s.gymInventory||(gym?cur:full)}};
 const cardioWU=inv=>{const n=CARDIO.filter(k=>inv[k]).map(k=>EQN[k].toLowerCase());return n.length?[['Кардио-разминка 5–7 минут','Лёгкий темп на тренажёре ('+n.join(', ')+'): пульс около 60–70% максимума. После тренировки — 5 минут спокойно для заминки.']]:[]};
 const eqName=e=>e.startsWith('c:')?e.slice(2):EQN[e]||e;
 const CH={'Ноги':['Приседания без веса','Болгарские выпады','Приседания «пистолетик»'],'Грудь':['Отжимания','Отжимания с возвышения (глубокие)','Отжимания «лучник»','Отжимания на пальцах'],'Спина':['Подтягивания','Подтягивания с негативной фазой 3 сек','Подтягивания «лучник»'],'Плечи':['Отжимания «домиком» (Pike)','Отжимания в стойке у стены','Удержание «жабки» (Frog stand)','Планка с наклоном вперёд (Planche lean)'],'Кор':['Скручивания на пресс','Обратные скручивания','Подъём ног в висе','Удержание уголка (L-sit)']};
@@ -402,7 +409,7 @@ function init(){const s=fresh0();s.quest=build(s,s.type);return s}
 function fresh0(){
   return {inited:false,name:'Охотник',level:1,xp:0,stats:{str:10,end:10,con:10},
     inv:{barbell:false,dumbbells:false,pullup:false,bodyweight:true,bench:false,dips:false,kettlebell:false,bands:false,rack:false,smith:false,preacher:false,hyper:false,lat:false,row:false,cross:false,legpress:false,legext:false,legcurl:false,pecdeck:false,chestm:false,shoulderm:false,rowm:false,gravit:false,calfm:false,treadmill:false,bike:false,elliptical:false,rower:false,custom:[],barWeight:20,dbHandle:2,plates:{},step:2.5,maxWeight:20,dbMax:2},
-    prog:{},history:[],apiKey:'',goal:'general',bg:1,apiKeyVerified:false,wu:null,report:null,meas:[],day:1,yType:'rest',sinceRest:0,lastStrDay:-1,lastMuscles:[],splitIdx:0,mode:'auto',type:'strength',dayDone:false,quest:null,
+    prog:{},history:[],apiKey:'',goal:'general',inventoryMode:null,homeInventory:null,gymInventory:null,bg:1,apiKeyVerified:false,wu:null,report:null,meas:[],day:1,yType:'rest',sinceRest:0,lastStrDay:-1,lastMuscles:[],splitIdx:0,mode:'auto',type:'strength',dayDone:false,quest:null,
     streak:0,totalQuests:0,tonnage:0,dayLog:[],mTrain:{},lastMeasTs:Date.now(),lastMeasDay:1,qi:0};
 }
 function demo(){
@@ -427,7 +434,7 @@ function load(){
     const inv={...d.inv,...(s.inv&&typeof s.inv==='object'?s.inv:{})};
     inv.plates=inv.plates&&typeof inv.plates==='object'?inv.plates:{};
     inv.custom=(Array.isArray(inv.custom)?inv.custom:[]).filter(c=>c&&typeof c.name==='string'&&c.name.trim()).map(c=>({name:c.name.trim(),muscle:MUS.includes(c.muscle)?c.muscle:'Все',on:c.on!==false}));
-    return {...d,...s,inv,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}};
+    return withProf({...d,...s,inv,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
   }catch(e){return init()}
 }
 const rankOf=l=>l<5?'E':l<10?'D':l<20?'C':l<30?'B':l<45?'A':'S';
@@ -628,7 +635,8 @@ function Scanner({S,up,say}){
 
 const gymPreset=inv=>{const p=Object.fromEntries(GYMON.map(k=>[k,true]));if(!hasPl(inv)){p.plates={...GYMPL};p.barWeight=20;p.dbHandle=2}return p};
 const homePreset=()=>({...Object.fromEntries(HOMEOFF.map(k=>[k,false])),bodyweight:true});
-function Inventory({S,setInv,part}){
+function Inventory({S,setInv,part,mode,onMode}){
+  const inv0=S.inv,md=mode||(GYMCORE.some(k=>inv0[k])?'gym':'home'),go=onMode||(m=>setInv(m==='gym'?gymPreset(inv0):homePreset())),[gopen,setGopen]=useState(md==='gym');
   const [nm,setNm]=useState(''),[mu,setMu]=useState('Все');
   const add=()=>{const n=nm.trim().slice(0,30),cu=S.inv.custom;if(!n||cu.some(c=>c.name.toLowerCase()===n.toLowerCase()))return;setInv({custom:[...cu,{name:n,muscle:mu,on:true}]});setNm('')};
   const inv=S.inv;
@@ -638,8 +646,13 @@ function Inventory({S,setInv,part}){
   return html`<div>
     <div class="font-bold tracking-widest text-cyan-300 glow mb-3">ИНВЕНТАРЬ</div>
     ${(!part||part==='eq')&&html`<div>
-    <div class='pn pv p-3 mb-3'><div class='text-xs text-violet-200 mb-2'>БЫСТРЫЕ ПРЕСЕТЫ</div><div class='grid grid-cols-2 gap-2'><button class='btn btnp text-xs' onClick=${()=>setInv(gymPreset(inv))}>Тренажёрный зал (Всё)</button><button class='btn text-xs' onClick=${()=>setInv(homePreset())}>Дом (База)</button></div><div class='text-[11px] text-slate-500 mt-2'>Зал включает штангу, гантели, скамьи, рамы, блоки, тренажёры, турник и брусья. Дом выключает скамьи и зальные тренажёры. Блины, гиря, резинки, кардио и свой инвентарь не меняются.</div></div>
-    ${EQG.map(([ti,ks])=>html`<div key=${ti}><div class='text-[11px] text-cyan-300 font-bold tracking-widest mt-3 mb-2'>${ti.toUpperCase()}</div>${ks.map(tg)}</div>`)}
+    <div class='pn pv p-3 mb-3'><div class='text-xs text-violet-200 mb-2'>ПРОФИЛЬ ИНВЕНТАРЯ</div><div class='grid grid-cols-2 gap-2'>
+      <button type='button' id='mode-gym' aria-pressed=${md==='gym'} style=${{touchAction:'manipulation'}} class=${'btn text-xs '+(md==='gym'?'btnp':'')} onClick=${()=>{go('gym');setGopen(true)}}>${md==='gym'?'✓ ':''}Тренажёрный зал</button>
+      <button type='button' id='mode-home' aria-pressed=${md==='home'} style=${{touchAction:'manipulation'}} class=${'btn text-xs '+(md==='home'?'btnp':'')} onClick=${()=>{go('home');setGopen(false)}}>${md==='home'?'✓ ':''}Дом (База)</button></div>
+      <div class='text-[11px] text-slate-500 mt-2'>Сейчас активен профиль: <b class='text-cyan-200'>${md==='gym'?'Тренажёрный зал':'Дом (База)'}</b>. Галочки каждого профиля запоминаются отдельно; блины, гиря, резинки и свой инвентарь общие.</div></div>
+    ${EQG.slice(0,1).map(([ti,ks])=>html`<div key=${ti}><div class='text-[11px] text-cyan-300 font-bold tracking-widest mt-3 mb-2'>${ti.toUpperCase()}</div>${ks.map(tg)}</div>`)}
+    <button type='button' id='gym-acc' aria-expanded=${gopen} style=${{touchAction:'manipulation'}} class=${'pn w-full p-3 mt-3 mb-2 flex justify-between items-center '+(GYMLIST.some(k=>inv[k])?'pv':'')} onClick=${()=>setGopen(!gopen)}><span class='text-violet-200 font-bold'>Инвентарь спортзала (${GYMLIST.filter(k=>inv[k]).length} / ${GYMLIST.length})</span><span class='text-cyan-300 text-lg' style=${{display:'inline-block',transform:gopen?'rotate(180deg)':'none',transition:'.2s'}}>▼</span></button>
+    ${gopen&&html`<div id='gym-body'>${EQG.slice(1).map(([ti,ks])=>html`<div key=${ti}><div class='text-[11px] text-cyan-300 font-bold tracking-widest mt-3 mb-2'>${ti.toUpperCase()}</div>${ks.map(tg)}</div>`)}</div>`}
     ${inv.custom.map((c,i)=>html`<div key=${c.name} class=${'pn w-full p-3 mb-2 flex justify-between items-center '+(c.on?'ok':'')}>
       <button class='text-left flex-1' onClick=${()=>setInv({custom:inv.custom.map((x,j)=>j===i?{...x,on:!x.on}:x)})}><span class=${c.on?'text-emerald-200 font-bold':'text-slate-400'}>${c.name}</span> <span class='text-[11px] text-slate-500'>· ${c.muscle==='Все'?'все группы':c.muscle}</span></button>
       <button class='btn text-xs' onClick=${()=>setInv({custom:inv.custom.filter((x,j)=>j!==i)})}>✕</button></div>`)}
@@ -725,8 +738,14 @@ function App(){
   useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},[S]);
   const say=m=>{setToast(m);clearTimeout(tm.current);tm.current=setTimeout(()=>setToast(''),4200)};
   const up=p=>setS(s=>({...s,...p}));
-  const setInv=p=>{const inv=patchInv(S.inv,p);const fresh=!S.quest.ex.some(e=>e.done!=null);
-    up(fresh&&!S.dayDone?{inv,quest:build({...S,inv},S.type)}:{inv});};
+  useEffect(()=>{if(!S.homeInventory||!S.gymInventory||!S.inventoryMode)setS(s=>withProf(s))},[S.homeInventory,S.gymInventory,S.inventoryMode]);
+  const setInv=p=>{const s0=withProf(S),inv=patchInv(S.inv,p),pk=s0.inventoryMode==='gym'?'gymInventory':'homeInventory',fresh=!S.quest.ex.some(e=>e.done!=null);
+    const u={inv,inventoryMode:s0.inventoryMode,homeInventory:s0.homeInventory,gymInventory:s0.gymInventory};if(EQS.some(k=>k in p))u[pk]=tog(inv);
+    up(fresh&&!S.dayDone?{...u,quest:build({...S,inv},S.type)}:u);};
+  const setInvMode=m=>{const s0=withProf(S),ck=s0.inventoryMode==='gym'?'gymInventory':'homeInventory',pr={...s0,[ck]:tog(S.inv)},prof=m==='gym'?pr.gymInventory:pr.homeInventory;
+    let inv=patchInv(S.inv,Object.fromEntries(EQS.map(k=>[k,!!prof[k]])));if(m==='gym'&&!hasPl(inv))inv=patchInv(inv,{plates:{...GYMPL},barWeight:20,dbHandle:2});
+    const fresh=!S.quest.ex.some(e=>e.done!=null)&&!S.dayDone,u={inv,inventoryMode:m,homeInventory:pr.homeInventory,gymInventory:pr.gymInventory};
+    up(fresh?{...u,quest:build({...S,inv},S.type)}:u);say('[СИСТЕМА]: Профиль «'+(m==='gym'?'Тренажёрный зал':'Дом (База)')+'» включён.')};
   const [upd,setUpd]=useState({st:'idle',remote:null}),[lc,setLc]=useState(lastCheck),[bootLc]=useState(lastCheck),[boot,setBoot]=useState(true);
   const runCheck=async()=>{setUpd(u=>({...u,st:'checking'}));const r=await checkVersion();
     if(r.ok){const iso=new Date().toISOString();try{localStorage.setItem(LUC,iso)}catch(e){}setLc(iso);setUpd({st:'ok',remote:r.remote})}
@@ -791,7 +810,7 @@ function App(){
   };
   const reset=()=>{setS(demo());setTab(0);say('[СИСТЕМА]: Загружены тестовые данные (2-й уровень).')};
   const resetAll=()=>{setS(init());setTab(0)};
-  const finishInit=({m,inv,name})=>setS(s=>{const n={...s,name,inited:true,inv,meas:[m],lastMeasTs:Date.now(),lastMeasDay:1,qi:nextQuote()};n.quest=build(n,n.type);return n});
+  const finishInit=({m,inv,name})=>setS(s=>{const n={...s,name,inited:true,inv,homeInventory:null,gymInventory:null,inventoryMode:null,meas:[m],lastMeasTs:Date.now(),lastMeasDay:1,qi:nextQuote()};n.quest=build(n,n.type);return n});
   if(!S.inited)return html`<${React.Fragment}>${upd.st==='updating'&&html`<div class="fixed inset-0 z-[80] flex flex-col items-center justify-center px-8 text-center" style=${{background:'#04060f'}}><div class="text-violet-300 text-sm tracking-widest mb-3">[СИСТЕМА]</div><div class="text-white font-semibold mb-1">Установка обновления…</div><div class="text-slate-400 text-xs mb-5">Не закрывайте приложение</div><div class="w-full max-w-xs h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-violet-500" style=${{width:(upd.pct||5)+'%',transition:'width .3s'}}></div></div></div>`}${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}<${Wizard} base=${S.inv} onDone=${finishInit}/><//>`;
   const T=[['Квест','target'],['Сканер','scan'],['Инвентарь','pack'],['Настройки','cpu'],['Статистика','chart']];
   return html`<div class="max-w-md mx-auto px-4 pt-4 pb-28">
@@ -800,7 +819,7 @@ function App(){
     ${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}
     ${tab===0&&html`<${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)}/>`}
     ${tab===1&&html`<${Scanner} S=${S} up=${up} say=${say}/>`}
-    ${tab===2&&html`<${Inventory} S=${S} setInv=${setInv}/>`}
+    ${tab===2&&html`<${Inventory} S=${S} setInv=${setInv} mode=${withProf(S).inventoryMode} onMode=${setInvMode}/>`}
     ${tab===3&&html`<${Settings} S=${S} up=${up} busy=${busy} genAI=${genAI} verifyKey=${verifyKey} upd=${upd} lc=${lc} checkNow=${runCheck} applyUpdate=${applyUpdate} exportData=${exportData} importData=${importData} reset=${reset} resetAll=${resetAll}/>`}
     ${tab===4&&html`<${Stats} S=${S}/>`}
     <nav class="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md" style=${{borderTop:'1px solid rgba(56,189,248,.5)',boxShadow:'0 -4px 20px rgba(56,189,248,.15)'}}>
