@@ -1,0 +1,31 @@
+# Windows / macOS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Зависимости, кэши, логи, временные файлы
+node_modules/
+.cache/
+*.log
+*.tmp
+*.bak
+*.swp
+
+# Локальные тестовые артефакты и исходные тяжёлые картинки
+raw_bg/
+test-results/
+playwright-report/
+scratchpad/
+__pycache__/
+*.pyc
+Gemini_Generated_Image_*
+watermarked_img_*
+
+# Только локально у владельца (не публиковать)
+CLAUDE.md
+TESTER_GUIDE.md
+
+# Секреты и локальные настройки
+.env
+.env.*
+.claude/settings.local.json

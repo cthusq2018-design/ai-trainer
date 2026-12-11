@@ -1,0 +1,76 @@
+﻿const CACHE = 'system-trainer-shell-v11';
+// Все пути относительные (./): сайт живёт в подпапке GitHub Pages (https://<user>.github.io/ai-trainer/)
+const PRECACHE_URLS = [
+  './', './index.html', './manifest.webmanifest', './icon.svg',
+  ...Array.from({ length: 10 }, (_, i) => './assets/bg_' + (i + 1) + '.webp')
+];
+const CDN = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
+const NET_TIMEOUT = 2000;
+
+self.addEventListener('install', e => {
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => Promise.allSettled(PRECACHE_URLS.map(u => c.add(u))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+// Network First с таймаутом: свежий index.html из сети, а при плохой связи через 2 с — из кэша.
+function networkFirst(e) {
+  const net = fetch(e.request.url, { cache: 'no-cache' }).then(r => {
+    if (r && r.ok) {
+      const copy = r.clone();
+      caches.open(CACHE).then(c => c.put('./index.html', copy));
+    }
+    return r;
+  });
+  e.waitUntil(net.catch(() => {}));
+  const timeout = new Promise(res => setTimeout(res, NET_TIMEOUT, null));
+  return Promise.race([net, timeout])
+    .then(r => r || caches.match('./index.html').then(c => c || net))
+    .catch(() => caches.match('./index.html').then(c => c || Response.error()));
+}
+
+// Cache First: из кэша, при промахе — сеть с дозаписью в кэш.
+function cacheFirst(req) {
+  return caches.match(req).then(hit => hit || fetch(req).then(r => {
+    if (r && (r.ok || r.type === 'opaque')) {
+      const copy = r.clone();
+      caches.open(CACHE).then(c => c.put(req, copy));
+    }
+    return r;
+  }));
+}
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  // version.json: никогда не из кэша и не в кэш — всегда напрямую в сеть (честная проверка сервера)
+  if (url.origin === location.origin && url.pathname.endsWith('/version.json')) {
+    e.respondWith(fetch(e.request));
+    return;
+  }
+  // Gemini и любые внешние API (googleapis.com и прочие чужие хосты, кроме CDN библиотек) не трогаем
+  if (/(^|\.)googleapis\.com$/.test(url.hostname)) return;
+  if (url.origin !== location.origin && !CDN.includes(url.hostname)) return;
+
+  if (req.mode === 'navigate' || (url.origin === location.origin && url.pathname.endsWith('/index.html'))) {
+    e.respondWith(networkFirst(e));
+    return;
+  }
+  // Папка картинок (в подпапке Pages путь вида /ai-trainer/assets/...) — Cache First
+  if (url.origin === location.origin && url.pathname.includes('/assets/')) {
+    e.respondWith(cacheFirst(req));
+    return;
+  }
+  e.respondWith(cacheFirst(req)); // CDN-скрипты, иконки, manifest
+});

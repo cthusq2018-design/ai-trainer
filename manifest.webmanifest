@@ -1,0 +1,16 @@
+{
+  "name": "СИСТЕМА — Личный ИИ-тренер",
+  "short_name": "СИСТЕМА",
+  "description": "Тренажёр в стиле «Системы»: квесты-тренировки, уровни, замеры тела и инвентарь.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04060f",
+  "theme_color": "#04060f",
+  "icons": [
+    {"src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+    {"src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable"}
+  ]
+}
