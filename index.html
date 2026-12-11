@@ -46,7 +46,8 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
-const APP_VERSION="1.1.4",LUC='lastUpdateCheck';
+const APP_VERSION="1.1.5",LUC='lastUpdateCheck';
+if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
 target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
 scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>',
@@ -640,10 +641,18 @@ function App(){
     if(r.ok){const iso=new Date().toISOString();try{localStorage.setItem(LUC,iso)}catch(e){}setLc(iso);setUpd({st:'ok',remote:r.remote})}
     else setUpd({st:'fail',remote:null})};
   useEffect(()=>{runCheck();const t=setTimeout(()=>setBoot(false),6000),on=()=>runCheck();window.addEventListener('online',on);return()=>{clearTimeout(t);window.removeEventListener('online',on)}},[]);
-  const applyUpdate=async()=>{setUpd(u=>({...u,st:'updating'}));
-    try{if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}
-      if(navigator.serviceWorker){const reg=await navigator.serviceWorker.getRegistration();if(reg)await reg.update()}}catch(e){}
-    window.location.reload()};
+  const applyUpdate=async()=>{const pg=p=>setUpd(u=>({...u,st:'updating',pct:p}));pg(5);
+    try{if(window.caches){const ks=await caches.keys();let i=0;await Promise.all(ks.map(k=>caches.delete(k).then(()=>pg(5+Math.round(++i/ks.length*35)))))}
+      pg(45);
+      if(navigator.serviceWorker){const reg=await navigator.serviceWorker.getRegistration();
+        if(reg){await reg.update().catch(()=>{});pg(65);
+          const w=reg.waiting||reg.installing;
+          if(w){await new Promise(res=>{const done=()=>res(),tm=setTimeout(done,reg.waiting?1500:5000);
+            navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(tm);done()},{once:true});
+            if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
+            else if(reg.installing)reg.installing.addEventListener('statechange',()=>{if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'})})})}}}}catch(e){}
+    pg(95);await new Promise(r=>setTimeout(r,350));pg(100);
+    window.location.replace(window.location.pathname+'?v='+Date.now())};
   const verifyKey=async()=>{const k=S.apiKey.trim();if(!k){say('[СИСТЕМА]: Введите ключ Gemini API.');return}
     setBusy(true);
     try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',{headers:{'x-goog-api-key':k}});
@@ -692,9 +701,10 @@ function App(){
   const reset=()=>{setS(demo());setTab(0);say('[СИСТЕМА]: Загружены тестовые данные (2-й уровень).')};
   const resetAll=()=>{setS(init());setTab(0)};
   const finishInit=({m,inv,name})=>setS(s=>{const n={...s,name,inited:true,inv,meas:[m],lastMeasTs:Date.now(),lastMeasDay:1,qi:nextQuote()};n.quest=build(n,n.type);return n});
-  if(!S.inited)return html`<${React.Fragment}>${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}<${Wizard} base=${S.inv} onDone=${finishInit}/><//>`;
+  if(!S.inited)return html`<${React.Fragment}>${upd.st==='updating'&&html`<div class="fixed inset-0 z-[80] flex flex-col items-center justify-center px-8 text-center" style=${{background:'#04060f'}}><div class="text-violet-300 text-sm tracking-widest mb-3">[СИСТЕМА]</div><div class="text-white font-semibold mb-1">Установка обновления…</div><div class="text-slate-400 text-xs mb-5">Не закрывайте приложение</div><div class="w-full max-w-xs h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-violet-500" style=${{width:(upd.pct||5)+'%',transition:'width .3s'}}></div></div></div>`}${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}<${Wizard} base=${S.inv} onDone=${finishInit}/><//>`;
   const T=[['Квест','target'],['Сканер','scan'],['Инвентарь','pack'],['Настройки','cpu'],['Статистика','chart']];
   return html`<div class="max-w-md mx-auto px-4 pt-4 pb-28">
+    ${upd.st==='updating'&&html`<div class="fixed inset-0 z-[80] flex flex-col items-center justify-center px-8 text-center" style=${{background:'#04060f'}}><div class="text-violet-300 text-sm tracking-widest mb-3">[СИСТЕМА]</div><div class="text-white font-semibold mb-1">Установка обновления…</div><div class="text-slate-400 text-xs mb-5">Не закрывайте приложение</div><div class="w-full max-w-xs h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-violet-500" style=${{width:(upd.pct||5)+'%',transition:'width .3s'}}></div></div></div>`}
     ${toast&&html`<div class="toast fixed left-0 right-0 z-50 px-4" style=${{top:'calc(env(safe-area-inset-top,0px) + '+(boot?92:8)+'px)'}}><div class="pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-violet-100">${toast}</div></div>`}
     ${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}
     ${tab===0&&html`<${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)}/>`}

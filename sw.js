@@ -1,8 +1,13 @@
-﻿const CACHE = 'system-trainer-shell-v11';
-// Все пути относительные (./): сайт живёт в подпапке GitHub Pages (https://<user>.github.io/ai-trainer/)
+﻿const CACHE = 'system-trainer-shell-v12';
+// Локальные пути относительные (./): сайт живёт в подпапке GitHub Pages (https://<user>.github.io/ai-trainer/)
+// CDN-скрипты (Tailwind, React, ReactDOM, htm) тоже в предкэше, чтобы после обновления стили были с первого кадра.
 const PRECACHE_URLS = [
   './', './index.html', './manifest.webmanifest', './icon.svg',
-  ...Array.from({ length: 10 }, (_, i) => './assets/bg_' + (i + 1) + '.webp')
+  ...Array.from({ length: 10 }, (_, i) => './assets/bg_' + (i + 1) + '.webp'),
+  'https://cdn.tailwindcss.com/3.4.17',
+  'https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js',
+  'https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js'
 ];
 const CDN = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
 const NET_TIMEOUT = 2000;
@@ -10,9 +15,15 @@ const NET_TIMEOUT = 2000;
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => Promise.allSettled(PRECACHE_URLS.map(u => c.add(u))))
+      .then(c => Promise.allSettled(PRECACHE_URLS.map(u =>
+        // чужие домены: no-cors (как у <script src>), ответ opaque кладём в кэш через put
+        /^https?:/.test(u) ? fetch(u, { mode: 'no-cors' }).then(r => c.put(u, r)) : c.add(u))))
       .then(() => self.skipWaiting())
   );
+});
+
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', e => {
