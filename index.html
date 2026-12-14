@@ -47,7 +47,7 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
-const APP_VERSION="1.4.3",LUC='lastUpdateCheck';
+const APP_VERSION="1.4.4",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
@@ -1500,9 +1500,9 @@ function load(){
 const rankOf=l=>l<5?'E':l<10?'D':l<20?'C':l<30?'B':l<45?'A':'S';
 const fmt=n=>+(+n).toFixed(2);
 
-const GEMINI_MODELS=['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-2.5-flash-lite'];
-// 2.5 takes a token budget, 3.x takes a level (the lite models already default to the minimal one)
-const thinkCfg=m=>m.includes('2.5')?{thinkingConfig:{thinkingBudget:0}}:/gemini-3(\.\d+)?-flash(?!-lite)/.test(m)?{thinkingConfig:{thinkingLevel:'low'}}:{};
+const GEMINI_MODELS=['gemini-2.5-flash','gemini-2.5-flash-lite'],AI_TIMEOUT=20000;
+// thinking is switched off for 2.5 only: other models may reject the field
+const thinkCfg=m=>m.includes('2.5')?{thinkingConfig:{thinkingBudget:0}}:{};
 function parseEx(txt){txt=String(txt||'').replace(/```(?:json)?/gi,'').trim();const a=txt.indexOf('{'),b=txt.lastIndexOf('}');
   if(a<0||b<a)throw new SyntaxError(t('err_nojson'));txt=txt.slice(a,b+1);
   let o='',q=false,esc=false;
@@ -1511,30 +1511,39 @@ function parseEx(txt){txt=String(txt||'').replace(/```(?:json)?/gi,'').trim();co
 async function gemini(key,ctx,signal,onBusy){
   const prompt=D().prompt+JSON.stringify(ctx);
   const B='https://generativelanguage.googleapis.com/v1beta/',GM='geminiModel';
-  const call=async m=>{const r=await fetch(B+'models/'+m+':generateContent',
-    {signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:8192,...thinkCfg(m)}})});
-    if(!r.ok){let x='';try{x=(await r.json()).error.message}catch(e){}const er=new Error('HTTP '+r.status+(x?': '+x:''));er.status=r.status;throw er}
-    return r.json()};
-  const pick=async bad=>{const r=await fetch(B+'models?pageSize=1000',{signal,headers:{'x-goog-api-key':key}});
-    if(!r.ok){let x='';try{x=(await r.json()).error.message}catch(e){}throw new Error(t('err_list',{s:r.status+(x?': '+x:'')}))}
-    const ver=n=>+((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0),pv=n=>/preview|exp/.test(n)?0:1;
-    const c=((await r.json()).models||[]).filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent')).map(x=>String(x.name).replace(/^models\//,'')).filter(n=>/flash/.test(n)&&!/lite|embedding|tts|image/.test(n)&&n!==bad).sort((a,b)=>ver(b)-ver(a)||pv(b)-pv(a));
-    if(!c.length)throw new Error(t('err_noflash'));return c[0]};
+  // every single request has its own timeout; the player's cancel aborts it too
+  const timed=async(url,opt,read)=>{const ac=new AbortController(),stop=()=>ac.abort();let late=false;
+    if(signal?.aborted)stop();else signal?.addEventListener('abort',stop,{once:true});
+    const h=setTimeout(()=>{late=true;ac.abort()},AI_TIMEOUT);
+    try{return await read(await fetch(url,{...opt,signal:ac.signal}))}
+    catch(e){if(!late)throw e;const er=new Error(t('ai_timeout'));er.timeout=true;throw er}
+    finally{clearTimeout(h);signal?.removeEventListener('abort',stop)}};
+  const httpError=async r=>{let x='';try{x=(await r.json()).error.message}catch(e){}const er=new Error('HTTP '+r.status+(x?': '+x:''));er.status=r.status;return er};
+  const call=(m,think)=>timed(B+'models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:8192,...think}})},
+    async r=>{if(!r.ok)throw await httpError(r);return r.json()});
+  // used only when both listed models answer 404 (closed to new keys or retired)
+  const pick=()=>timed(B+'models?pageSize=1000',{headers:{'x-goog-api-key':key}},async r=>{
+    if(!r.ok)throw new Error(t('err_list',{s:(await httpError(r)).message}));
+    const ver=n=>+((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0),lite=n=>/lite/.test(n)?1:0;
+    const c=((await r.json()).models||[]).filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent')).map(x=>String(x.name).replace(/^models\//,'')).filter(n=>/flash/.test(n)&&!/embedding|tts|image|preview|exp|live/.test(n)&&!GEMINI_MODELS.includes(n)).sort((a,b)=>lite(b)-lite(a)||ver(b)-ver(a));
+    if(!c.length)throw new Error(t('err_noflash'));return c[0]});
   const sleep=ms=>new Promise((res,rej)=>{const stop=()=>{clearTimeout(h);rej(new DOMException('aborted','AbortError'))},h=setTimeout(()=>{signal?.removeEventListener('abort',stop);res()},ms);signal?.aborted?stop():signal?.addEventListener('abort',stop,{once:true})});
-  const attempt=async m=>{const j=await call(m),cd=j.candidates&&j.candidates[0],raw=cd&&cd.content&&cd.content.parts?cd.content.parts.map(p=>p.text||'').join(''):'';
+  const attempt=async m=>{let j;try{j=await call(m,thinkCfg(m))}catch(e){if(e.status!==400||!/thinking/i.test(e.message))throw e;j=await call(m,{})}
+    const cd=j.candidates&&j.candidates[0],raw=cd&&cd.content&&cd.content.parts?cd.content.parts.map(p=>p.text||'').join(''):'';
     try{return parseEx(raw)}catch(e){console.error('[Gemini] bad response ('+m+', finishReason='+(cd&&cd.finishReason)+'):',raw);e.parse=true;throw e}};
-  const tryModel=async m=>{try{return await attempt(m)}catch(e){if(!e.parse)throw e;return await attempt(m)}};
   let last=null,seen404=false,busy=0;
   const overloaded=e=>e.status===503||e.status===429;
-  const patient=async m=>{try{return await tryModel(m)}catch(e){if(!overloaded(e))throw e;busy=e.status;onBusy?.(e.status);await sleep(1500);return await tryModel(m)}};
+  const patient=async m=>{try{return await attempt(m)}catch(e){if(!overloaded(e))throw e;busy=e.status;onBusy?.(e.status);await sleep(1000);return await attempt(m)}};
   const run=async ms=>{for(const m of ms){
     try{return {ex:await patient(m),model:m}}
     catch(e){last=e;if(e.status===404)seen404=true;
+      // a hung server is reported at once, so the player never waits for a second 20 s
+      if(e.timeout)throw Object.assign(e,{busy});
       if(overloaded(e)){busy=e.status;continue}
-      if(e.parse||[404,500].includes(e.status)){if(e.status===500)await sleep(1000);continue}
+      if(e.parse||[404,500].includes(e.status))continue;
       throw e}}return null};
-  let r=await run([...new Set([localStorage.getItem(GM),...GEMINI_MODELS].filter(Boolean))]);
-  if(!r&&seen404){const m=await pick('').catch(()=>null);if(m){r=await run([m]);if(r)try{localStorage.setItem(GM,m)}catch(e){}}}
+  let r=await run([...new Set([localStorage.getItem(GM),...GEMINI_MODELS].filter(Boolean))].slice(0,2));
+  if(!r&&seen404){const m=await pick().catch(()=>null);if(m){r=await run([m]);if(r)try{localStorage.setItem(GM,m)}catch(e){}}}
   if(r)return r;
   const err=new Error(t('err_all',{n:GEMINI_MODELS.length,e:last&&last.message||t('err_noans')}));err.busy=busy;throw err;
 }
@@ -1873,13 +1882,13 @@ function Stats({S}){
     <div class='pn p-4'><div class='text-xs text-cyan-200 mb-2'>${t('tonChart')}</div>
       ${dl.length?html`<div><svg viewBox='0 0 300 100' class='w-full'>${dl.map((x,i)=>{const w=280/dl.length,h=x.ton/mx*70;return html`<rect key=${x.d} x=${10+i*w+1} y=${85-h} width=${Math.max(2,w-2)} height=${h} fill='#a78bfa' rx='2'/>`})}</svg><div class='flex justify-between text-[10px] text-slate-400'><span>${t('dayS',{d:dl[0].d})}</span><span>${t('dayS',{d:dl[dl.length-1].d})}: ${dl[dl.length-1].ton} ${t('kg')}</span></div></div>`:html`<div class='text-xs text-slate-400'>${t('noQuests')}</div>`}</div></div>`;
 }
-const AIProgress=({ai,onCancel,onRetry,onLocal})=>{const p=Math.round(ai.pct),step=p<25?1:p<55?2:p<85?3:4;
-  return html`<div id="ai-progress" role="dialog" aria-modal="true" class=${'fixed inset-0 z-[75] flex items-center justify-center p-4 transition-opacity duration-300 '+(ai.closing?'opacity-0':'opacity-100')} style=${{background:'rgba(2,4,12,.9)'}}><div class="pn pv max-w-md w-full p-4">
+const AIProgress=({ai,onCancel,onRetry,onLocal,onClose})=>{const p=Math.round(ai.pct),step=p<25?1:p<55?2:p<85?3:4;
+  return html`<div id="ai-progress" role="dialog" aria-modal="true" class=${'fixed inset-0 z-[75] flex items-center justify-center p-4 transition-opacity duration-300 '+(ai.closing?'opacity-0':'opacity-100')} style=${{background:'rgba(2,4,12,.9)'}}><div class="pn pv max-w-md w-full p-4 max-h-full overflow-y-auto">
     <div class="font-bold tracking-widest text-cyan-300 glow text-sm mb-3">${t('sys')}${t('ai_title')}</div>
     <div class="h-3 rounded-full bg-slate-800 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${p}><div class="h-full" style=${{width:p+'%',transition:'width .4s ease',background:ai.err?'#f43f5e':'linear-gradient(90deg,#22d3ee,#a78bfa)',boxShadow:'0 0 8px #22d3ee'}}></div></div>
-    <div class="flex justify-between gap-3 mt-2 text-xs"><span data-stage=${step} class=${ai.err?'text-rose-300':'text-slate-200'}>${ai.err||ai.note||t('ai_p'+step)}</span><span class="text-cyan-200 font-bold shrink-0">${p}%</span></div>
-    ${!ai.err&&p<100&&html`<button class="btn w-full mt-4 text-xs" data-act="ai-cancel" onClick=${onCancel}>${t('ai_cancel')}</button>`}
-    ${ai.busy&&html`<div class="grid grid-cols-2 gap-2 mt-4"><button class="btn btnp text-xs" data-act="ai-retry" onClick=${onRetry}>${t('ai_retry')}</button><button class="btn text-xs" data-act="ai-local" onClick=${onLocal}>${t('ai_local')}</button></div>`}</div></div>`};
+    <div class="flex justify-between gap-3 mt-2 text-xs max-h-32 overflow-y-auto"><span data-stage=${step} class=${'min-w-0 break-words '+(ai.err?'text-rose-300':'text-slate-200')}>${ai.err||ai.note||t('ai_p'+step)}</span><span class="text-cyan-200 font-bold shrink-0">${p}%</span></div>
+    ${ai.err?html`<div id="ai-actions" class="flex flex-col gap-2 mt-4"><button class="btn btnp text-xs" data-act="ai-retry" onClick=${onRetry}>${t('ai_retry')}</button><button class="btn btng text-xs" data-act="ai-local" onClick=${onLocal}>${t('ai_local')}</button><button class="btn text-xs" data-act="ai-close" onClick=${onClose}>${t('close')}</button></div>`
+      :p<100&&html`<button class="btn w-full mt-4 text-xs" data-act="ai-cancel" onClick=${onCancel}>${t('ai_cancel')}</button>`}</div></div>`};
 const canAI=s=>navigator.onLine&&!!s.apiKey.trim()&&s.type!=='rest'&&!s.dayDone;
 const untouched=q=>q.ex.every(e=>e.done==null&&!e.fin);
 async function aiQuest(S,signal,onBusy){
@@ -1949,22 +1958,18 @@ function App(){
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const toQuest=()=>{setTab(0);setTimeout(()=>window.scrollTo({top:0,behavior:'smooth'}),50)};
   // base = state the quest is built for; fallback = put the local quest on error
-  const runAI=async(base,fallback)=>{ // fallback = started by hand in Settings
-    if(aiRef.current)return;const ac=new AbortController();aiRef.current=ac;let why='',busy=0;
-    const limit=setTimeout(()=>{why=t('ai_timeout');ac.abort()},45000);setBusy(true);setAi({pct:3});
+  const runAI=async(base,manual)=>{ // manual = started by hand in Settings
+    if(aiRef.current)return;const ac=new AbortController();aiRef.current=ac;setBusy(true);setAi({pct:3});
     const iv=setInterval(()=>setAi(a=>a&&!a.err&&a.pct<84?{...a,pct:Math.min(84,a.pct+(a.pct<55?3:1.5))}:a),150);
-    try{const r=await aiQuest(base,ac.signal,code=>{busy=code;setAi(a=>a&&{...a,note:t('ai_busy')})});clearInterval(iv);
+    try{const r=await aiQuest(base,ac.signal,()=>setAi(a=>a&&{...a,note:t('ai_busy')}));clearInterval(iv);
       up(s=>({...normQuest(r.quest,s.xnames),report:null,apiKeyVerified:true,aiPending:false}));
       setAi({pct:100});await wait(700);setAi({pct:100,closing:true});await wait(300);setAi(null);toQuest();say(t('sys')+t('ai_ok',{m:r.model}))}
-    catch(e){clearInterval(iv);const cancel=!why&&e.name==='AbortError',text=cancel?t('ai_cancelled'):why||e.message;
-      const code=e.busy||(why?busy:0);
-      // overloaded: by hand the player chooses what to do, otherwise the local quest is used quietly
-      if(code&&!cancel&&fallback){up({aiPending:false});setAi(a=>({pct:a?a.pct:50,err:t('ai_busy_err',{c:code}),busy:true}));return}
-      up(fallback?{quest:build(base,base.type),aiPending:false}:{aiPending:false});
-      if(code&&!cancel){setAi(null);toQuest();say(t('sys')+t('ai_busy_local',{c:code}));return}
-      if(!cancel){setAi(a=>({pct:a?a.pct:50,err:t('ai_err',{e:text})}));await wait(2500)}
-      setAi(null);toQuest();say(t('sys')+t('ai_fail',{e:text}))}
-    finally{clearTimeout(limit);clearInterval(iv);aiRef.current=null;setBusy(false)}
+    catch(e){clearInterval(iv);up({aiPending:false});
+      if(ac.signal.aborted){if(manual)up({quest:build(base,base.type)});setAi(null);toQuest();say(t('sys')+t('ai_fail',{e:t('ai_cancelled')}));return}
+      // by hand: the player chooses what to do; automatic runs already have (or get) the local quest and stay quiet
+      if(manual){setAi(a=>({pct:a?a.pct:50,err:e.busy?t('ai_busy_err',{c:e.busy}):t('ai_err',{e:e.message})}));return}
+      setAi(null);toQuest();say(t('sys')+(e.busy?t('ai_busy_local',{c:e.busy}):t('ai_fail',{e:e.message})))}
+    finally{clearInterval(iv);aiRef.current=null;setBusy(false)}
   };
   const cancelAI=()=>aiRef.current?.abort();
   const localAI=()=>{setAi(null);up({quest:build(S,S.type),report:null,aiPending:false});toQuest();say(t('sys')+t('ai_made_local'))};
@@ -1997,7 +2002,7 @@ function App(){
   const T=[['tab_quest','target'],['tab_scan','scan'],['tab_inv','pack'],['tab_set','cpu'],['tab_stats','chart']];
   return html`<${React.Fragment}><${Pirate}/><div class="max-w-md mx-auto px-4 pt-4 pb-28">
     ${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}
-    ${ai&&html`<${AIProgress} ai=${ai} onCancel=${cancelAI} onRetry=${genAI} onLocal=${localAI}/>`}
+    ${ai&&html`<${AIProgress} ai=${ai} onCancel=${cancelAI} onRetry=${genAI} onLocal=${localAI} onClose=${()=>setAi(null)}/>`}
     ${toast&&html`<div class="toast fixed left-0 right-0 z-50 px-4" style=${{top:'calc(env(safe-area-inset-top,0px) + '+(boot?92:8)+'px)'}}><div class="pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-violet-100">${toast}</div></div>`}
     ${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}
     ${tab===0&&html`<${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)}/>`}
