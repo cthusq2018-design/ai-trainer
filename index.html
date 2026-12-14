@@ -47,7 +47,7 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
-const APP_VERSION="1.4.5",LUC='lastUpdateCheck';
+const APP_VERSION="1.4.6",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
@@ -467,6 +467,19 @@ modeSet:"Режим дня: {t}.",
 demoDone:"Загружены тестовые данные (2-й уровень).",
 installing:"Установка обновления…",
 dontClose:"Не закрывайте приложение",
+tech_btn:"Техника",
+tech_title:"АНАЛИЗ ТЕХНИКИ...",
+tech_grip:"Хват",
+tech_setup:"Исходное положение",
+tech_exec:"Выполнение и дыхание",
+tech_mist:"Частые ошибки",
+tech_refresh:"Загрузить заново",
+tech_nokey:"Нет ключа Gemini. Добавь его в настройках.",
+tech_offline:"Нет соединения с интернетом.",
+tech_busy:"Сервер Gemini перегружен. Попробуй ещё раз.",
+tech_err:"Не удалось загрузить разбор. {e}",
+tech_base:"Вставить описание из библиотеки",
+techPrompt:"Ты — элитный тренер по силовой подготовке. Дай чёткий практический разбор техники одного упражнения. Отвечай строго на русском языке. grip: обязательно положение ладоней (прямой, обратный или нейтральный хват) и его ширина; без снаряда опиши положение кистей. setup: положение корпуса, ног и стартовая позиция. steps: 3–4 коротких шага выполнения с указанием вдоха и выдоха. mistakes: ровно 2 главные ошибки. Каждая строка — не длиннее 160 символов. Упражнение: ",
 tab_quest:"Квест",
 tab_scan:"Сканер",
 tab_inv:"Инвентарь",
@@ -977,6 +990,19 @@ modeSet:"Day mode: {t}.",
 demoDone:"Test data loaded (level 2).",
 installing:"Installing update…",
 dontClose:"Don't close the app",
+tech_btn:"Technique",
+tech_title:"ANALYZING TECHNIQUE...",
+tech_grip:"Grip",
+tech_setup:"Setup",
+tech_exec:"Execution & Breathing",
+tech_mist:"Common Mistakes",
+tech_refresh:"Reload",
+tech_nokey:"No Gemini key. Add it in Settings.",
+tech_offline:"No internet connection.",
+tech_busy:"The Gemini server is busy. Try again.",
+tech_err:"Couldn't load the breakdown. {e}",
+tech_base:"Insert the built-in library description",
+techPrompt:"You are an elite strength coach. Give a clear, practical technique breakdown of one exercise. Answer strictly in English. grip: always state the palm position (overhand, underhand or neutral) and the grip width; with no implement describe the hand position. setup: torso, legs and the start position. steps: 3-4 short execution steps with inhale and exhale. mistakes: exactly 2 main mistakes. Each string at most 160 characters. Exercise: ",
 tab_quest:"Quest",
 tab_scan:"Scanner",
 tab_inv:"Gear",
@@ -1449,7 +1475,7 @@ function fresh0(){
     inv:{barbell:false,dumbbells:false,pullup:false,bodyweight:true,bench:false,dips:false,kettlebell:false,bands:false,rack:false,smith:false,preacher:false,hyper:false,lat:false,row:false,cross:false,legpress:false,legext:false,legcurl:false,pecdeck:false,chestm:false,shoulderm:false,rowm:false,gravit:false,calfm:false,treadmill:false,bike:false,elliptical:false,rower:false,custom:[],barWeight:20,dbHandle:2,plates:{},step:2.5,maxWeight:20,dbMax:2},
     prog:{},history:[],apiKey:'',goal:'general',inventoryMode:null,homeInventory:null,gymInventory:null,bg:1,apiKeyVerified:false,wu:null,report:null,meas:[],day:1,yType:'rest',sinceRest:0,lastStrDay:-1,lastMuscles:[],splitIdx:0,mode:'auto',type:'strength',dayDone:false,quest:null,
     streak:0,totalQuests:0,tonnage:0,dayLog:[],mTrain:{},lastMeasTs:Date.now(),lastMeasDay:1,qi:0,
-    aiPending:false,xnames:{},exerciseStats:{},benchmarks:{},rank:0,cls:null,exam:null,rankUp:null,daily:null,water:null,sound:true};
+    aiPending:false,xnames:{},techCache:{},exerciseStats:{},benchmarks:{},rank:0,cls:null,exam:null,rankUp:null,daily:null,water:null,sound:true};
 }
 function demo(lang){
   const s={...fresh0(),...init0(),lang,inited:true,streak:2,totalQuests:2,tonnage:11040,dayLog:[{d:1,ton:5440},{d:2,ton:5600}],mTrain:{legs:1,chest:1},lastMeasDay:3,qi:nextQuote()};
@@ -1498,7 +1524,7 @@ function load(){
     const rank=Number.isInteger(s.rank)&&s.rank>=0&&s.rank<6?s.rank:rankIdx(+s.level||1);
     const toSec=e=>{if(!isTimedExercise(e))return e;const x=LIB.find(l=>l.n===e.n&&l.timed),u={...e,...TIMED};
       return x&&!e.fin&&e.done==null&&!e.sets&&e.r<10?{...u,s:x.s,r:e.light?Math.max(5,Math.round(x.r*0.6)):x.r}:u};
-    return withProf({...d,...s,...normQuest({...s.quest,ex:s.quest.ex.map(toSec)},obj(s.xnames)),lang,inv,rank,exerciseStats:obj(s.exerciseStats),benchmarks:obj(s.benchmarks),sound:s.sound!==false,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
+    return withProf({...d,...s,...normQuest({...s.quest,ex:s.quest.ex.map(toSec)},obj(s.xnames)),lang,inv,rank,exerciseStats:obj(s.exerciseStats),benchmarks:obj(s.benchmarks),techCache:obj(s.techCache),sound:s.sound!==false,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
   }catch(e){return init()}
 }
 const rankOf=l=>l<5?'E':l<10?'D':l<20?'C':l<30?'B':l<45?'A':'S';
@@ -1552,6 +1578,55 @@ async function gemini(key,ctx,signal,onStatus){
   if(r)return r;
   if(last?.timeout)throw Object.assign(last,{busy});
   const err=new Error(t('err_all',{n:GEMINI_MODELS.length,e:last&&last.message||t('err_noans')}));err.busy=busy;throw err;
+}
+
+// detailed technique of one exercise: a separate small request, 20 s per model
+const TECH_TIMEOUT=20000;
+async function askTech(key,ctx,lang,signal){
+  const S_={type:'STRING'},list=(a,b)=>({type:'ARRAY',items:S_,minItems:a,maxItems:b});
+  const schema={type:'OBJECT',properties:{grip:S_,setup:S_,steps:list(3,4),mistakes:list(2,2)},required:['grip','setup','steps','mistakes']};
+  const prompt=I18N[lang].techPrompt+JSON.stringify(ctx);
+  const call=async(m,extra)=>{const ac=new AbortController(),stop=()=>ac.abort();let late=false;
+    if(signal.aborted)stop();else signal.addEventListener('abort',stop,{once:true});
+    const h=setTimeout(()=>{late=true;ac.abort()},TECH_TIMEOUT);
+    try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1024,...extra}})});
+      if(!r.ok){let x='';try{x=(await r.json()).error.message}catch(e){}throw Object.assign(new Error('HTTP '+r.status+(x?': '+x:'')),{status:r.status})}
+      return await r.json()}
+    catch(e){if(late)throw Object.assign(new Error(t('ai_timeout')),{timeout:true});throw e}
+    finally{clearTimeout(h);signal.removeEventListener('abort',stop)}};
+  const str=v=>typeof v==='string'?v.trim():'',arr=(v,n)=>(Array.isArray(v)?v:[]).map(str).filter(Boolean).slice(0,n);
+  const parse=j=>{const c=j.candidates&&j.candidates[0],raw=((c&&c.content&&c.content.parts)||[]).map(p=>p.text||'').join('');
+    try{const o=JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1)),d={grip:str(o.grip),setup:str(o.setup),steps:arr(o.steps,4),mistakes:arr(o.mistakes,2)};
+      const all=[d.grip,d.setup,...d.steps,...d.mistakes].join(' ');
+      if(!d.grip||!d.setup||!d.steps.length||!d.mistakes.length||CYR.test(all)!==(lang==='ru'))throw 0;
+      return d}
+    catch(e){console.error('[Gemini] bad technique response:',raw);throw Object.assign(new Error(t('err_nojson')),{parse:true})}};
+  let last=null,busy=false;
+  for(const m of [...new Set([localStorage.getItem('geminiModel'),...GEMINI_MODELS].filter(Boolean))].slice(0,2)){
+    try{let j;try{j=await call(m,{responseSchema:schema,...thinkCfg(m)})}catch(e){if(e.status!==400||!/thinking|schema/i.test(e.message))throw e;j=await call(m,{})}
+      return parse(j)}
+    catch(e){if(signal.aborted)throw e;last=e;if(e.status===503||e.status===429)busy=true;else if(!(e.timeout||e.parse||e.status===404||e.status===500))throw e}}
+  throw Object.assign(last,{busy});
+}
+
+function TechModal({m,onClose,onRetry,onBase}){
+  return html`<div id="tech-modal" role="dialog" aria-modal="true" class="fixed inset-0 z-[75] flex items-center justify-center p-4" style=${{background:'rgba(2,4,12,.9)',opacity:m.closing?0:1,transition:'opacity .25s'}}><div class="pn pv max-w-sm w-full p-4 text-center">
+    <div class="font-bold text-violet-200 tracking-wide text-sm">${t('sys')}${t('tech_title')}</div>
+    <div class="text-cyan-100 font-bold mt-2">${qName(m.e)}</div>
+    ${m.err?html`<div class="text-rose-300 text-xs mt-3 break-words" data-tech-err>${m.err}</div>
+      <div class="flex gap-2 mt-4"><button class="btn btnp flex-1 text-xs" data-act="tech-retry" onClick=${onRetry}>${t('ai_retry')}</button><button class="btn flex-1 text-xs" data-act="tech-close" onClick=${onClose}>${t('close')}</button></div>
+      ${I18N.en.ex[m.e.n]&&html`<button class="btn w-full text-xs mt-2" data-act="tech-base" onClick=${onBase}>${t('tech_base')}</button>`}`
+    :html`<div class="h-2 rounded-full bg-slate-800 overflow-hidden mt-4"><div class="h-full bg-violet-500" style=${{animation:'qb 1.6s ease-in-out infinite'}}></div></div>
+      <button class="btn w-full text-xs mt-4" data-act="tech-close" onClick=${onClose}>${t('close')}</button>`}
+  </div></div>`;
+}
+function TechView({d,onRefresh}){
+  const head=(k,x)=>html`<div class="text-cyan-300 font-bold mt-2 mb-0.5">${t(k)}${x}</div>`;
+  return html`<div class="pn pv p-2 mt-2 text-slate-200" data-tech>
+    ${head('tech_grip',html`<button class="float-right text-cyan-300 px-1" data-act="tech-refresh" aria-label=${t('tech_refresh')} title=${t('tech_refresh')} onClick=${onRefresh}>↻</button>`)}<div>${d.grip}</div>
+    ${head('tech_setup')}<div>${d.setup}</div>
+    ${head('tech_exec')}<ol class="list-decimal pl-4 space-y-1">${d.steps.map((s,k)=>html`<li key=${k}>${s}</li>`)}</ol>
+    ${head('tech_mist')}<ul class="list-disc pl-4 space-y-1">${d.mistakes.map((s,k)=>html`<li key=${k}>${s}</li>`)}</ul></div>`;
 }
 
 async function checkVersion(){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),4000);
@@ -1624,6 +1699,21 @@ function RankUp({S,up}){
 const SoundBtn=({S,up})=>html`<button type="button" class="btn !py-0.5 !px-2 text-[10px]" data-act="sound" aria-pressed=${S.sound} onClick=${()=>{unlockAudio();up({sound:!S.sound})}}>${t(S.sound?'snd_on':'snd_off')}</button>`;
 function Quest({S,up,say,setMode,nextDay,goScan}){
   const [open,setOpen]=useState({}),[rest,setRest]=useState(null),[now,setNow]=useState(Date.now());useEffect(()=>{if(!rest)return;const iv=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(iv)},[!rest]);useEffect(()=>{if(!rest)return;const iv=setInterval(()=>setRest(r=>r&&{...r,qi:nextQuote(),bg:nextBg(),k:(r.k||0)+1,fact:(r.fact+1)%I18N.ru.waterFacts.length}),10000);return()=>clearInterval(iv)},[!rest]);const rl=rest?Math.max(0,Math.ceil((rest.end-now)/1000)):0,due=Math.max(S.day-S.lastMeasDay,Math.floor((Date.now()-S.lastMeasTs)/864e5))>=7,q=S.quest,need=S.level*100,done=q.ex.filter(e=>e.done!=null).length;
+  // detailed technique: shown from the quest or the shared cache, the network is used only when both are empty
+  const [tui,setTui]=useState({}),[tm,setTm]=useState(null),tac=useRef(null);useEffect(()=>()=>tac.current?.abort(),[]);
+  const techOf=e=>{const d=e.detailedTech?.[LANG];return d&&d.n===e.n?d:S.techCache?.[e.n]?.[LANG]};
+  const showTech=(n,v)=>setTui(u=>({...u,[n]:{...u[n],...v}}));
+  const closeTech=()=>{tac.current?.abort();tac.current=null;setTm(null)};
+  const loadTech=async e=>{tac.current?.abort();const ac=new AbortController(),lang=LANG;tac.current=ac;
+    const fail=err=>{if(tac.current===ac)setTm({e,err})};
+    if(!S.apiKey)return fail(t('tech_nokey'));
+    if(navigator.onLine===false)return fail(t('tech_offline'));
+    setTm({e});
+    try{const d={...await askTech(S.apiKey,{name_ru:I18N.ru.ex[e.n]?.n||e.name||e.n,name_en:I18N.en.ex[e.n]?.n||e.nameEn||e.name||e.n,equipment:eqName(e.e),muscle:e.m,hold_for_time:!!isTimedExercise(e)},lang,ac.signal),n:e.n};
+      if(tac.current!==ac)return;
+      up(s=>({techCache:{...s.techCache,[e.n]:{...s.techCache?.[e.n],[lang]:d}},quest:{...s.quest,ex:s.quest.ex.map(x=>x.n===e.n?{...x,detailedTech:{...x.detailedTech,[lang]:d}}:x)}}));
+      showTech(e.n,{open:true,base:false});setTm({e,closing:true});setTimeout(()=>{if(tac.current===ac)setTm(null)},250)}
+    catch(er){fail(er.busy?t('tech_busy'):er.timeout?t('ai_timeout'):er instanceof TypeError?t('tech_offline'):t('tech_err',{e:er.message}))}};
   const SP=S,QQ=q,wkey=q.type==='recovery'?'warmup':q.type==='strength'?SPL[(((q.si??S.splitIdx)%3)+3)%3][0]:null,wuL=wkey?D().wu[wkey].concat(cardioWU(S.inv)):null,wc=S.wu&&S.wu.d===S.day?S.wu.c:{},wn=wuL?wuL.filter((_,i)=>wc[i]).length:0;
   const lastNames=()=>S.lastMuscles.map(mName).join(', ');
   const finish=(S1,q1)=>{const S=S1||SP,q=q1||QQ;
@@ -1688,6 +1778,9 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
         <div class="text-violet-200 font-bold mt-3 mb-1">${t('h_muscles')}</div><${Mus} e=${e}/>
         <div class="text-violet-200 font-bold mt-3 mb-1">${t('h_tech')}</div>
         <ol class="text-slate-300 list-decimal pl-4 space-y-1">${insOf(e).map((s,k)=>html`<li key=${k}>${s}</li>`)}</ol>
+        ${q.split==='ai'&&(()=>{const d=techOf(e),u=tui[e.n]||{},shown=u.open&&(d||u.base);return html`<div class="mt-2">
+          <button class=${'btn text-xs '+(shown?'btnp':'')} data-act="tech" aria-expanded=${!!shown} onClick=${sp(()=>d||u.base?showTech(e.n,{open:!u.open}):loadTech(e))}>📖 ${t('tech_btn')} ${shown?'▲':'▼'}</button>
+          ${shown&&(d?html`<${TechView} d=${d} onRefresh=${sp(()=>loadTech(e))}/>`:html`<div class="pn pv p-2 mt-2 text-slate-200" data-tech-base><ol class="list-decimal pl-4 space-y-1">${insOf({n:e.n,e:e.e,m:e.m}).map((s,k)=>html`<li key=${k}>${s}</li>`)}</ol><button class="btn text-xs mt-2" data-act="tech-refresh" onClick=${sp(()=>loadTech(e))}>↻ ${t('tech_refresh')}</button></div>`)}</div>`})()}
         <div class="text-violet-200 font-bold mt-3 mb-2">${t('h_sets')}</div><div class=${e.fin||S.dayDone?'opacity-60 pointer-events-none':''}>
         ${ss.map((v,j)=>{const dv=draftOf(e,j),u=t(isTimedExercise(e)?'sec_short':'reps_short'),st=isTimedExercise(e)?5:1,fixed=v!=null&&e.draft?.[j]==null;return html`<div key=${j} data-set=${j} class="mb-3"><div class="flex justify-between text-slate-300 mb-1"><span>${t('setN',{n:j+1})}</span><span class=${v==null?'text-slate-500':'text-emerald-300'}>${v==null?'—':'✓ '+v} / ${e.r} ${u}</span></div>
           <div class="flex items-center gap-2"><button class="btn" data-act="minus" onClick=${sp(()=>setDraft(i,j,Math.max(0,(+dv||0)-st)))}><${Ic} n="minus" c="w-4 h-4"/></button>
@@ -1699,6 +1792,7 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
   };
   const restPl=rest&&platesFor(rest.nx,S.inv);
   return html`<div>
+    ${tm&&html`<${TechModal} m=${tm} onClose=${closeTech} onRetry=${()=>loadTech(tm.e)} onBase=${()=>{showTech(tm.e.n,{open:true,base:true});closeTech()}}/>`}
     ${rest&&html`<div id="rest" class="fixed inset-0 z-50 flex items-center justify-center p-4" style=${{background:'rgba(2,4,12,.85)'}}><div class="pn pv max-w-md w-full p-4 max-h-full overflow-y-auto">
       <div class="font-bold text-violet-200 mb-2">${t('sys')}${t('rest_title')}${t(rest.set?'rest_sets':'rest_ex')}</div>
       <div class="pn p-3 mb-3"><div class="text-[11px] text-cyan-300 font-bold tracking-widest">${t('rest_f1')}</div>
