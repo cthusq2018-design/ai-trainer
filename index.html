@@ -47,7 +47,7 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
-const APP_VERSION="1.4.6",LUC='lastUpdateCheck';
+const APP_VERSION="1.5.0",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
@@ -119,7 +119,12 @@ ex_hint:"Сделай максимум повторений с чистой те
 ex_need_bw:"Норма сдачи: от {n} повторений.",
 ex_need_w:"Норма сдачи: расчётный максимум от {n} кг (вес × повторения).",
 ex_done:"Завершить экзамен",
-ex_cancel:"Отложить",
+ex_cancel:"Отмена",
+ex_postpone:"Отложить повышение",
+ex_7days:"на 7 дней",
+ex_later:"Экзамен отложен до {d}",
+ex_now:"Пройти сейчас",
+ex_rank:"Текущий ранг: {r}",
 ex_bad:"Отметь разминку и введи корректный результат.",
 ex_fail:"Экзамен не сдан. Результат сохранён как бенчмарк — возвращайся сильнее.",
 ex_tpl:"Результат: {x} — {reps} повт.{w}. Расчётный максимум {e1} кг, коэффициент относительной силы {c} (с учётом веса, роста и сухой массы). Рабочие веса и повторения откалиброваны.",
@@ -467,6 +472,28 @@ modeSet:"Режим дня: {t}.",
 demoDone:"Загружены тестовые данные (2-й уровень).",
 installing:"Установка обновления…",
 dontClose:"Не закрывайте приложение",
+pf_title:"ПРОФИЛЬ ИГРОКА",
+pf_sex:"Пол",
+pf_m:"М",
+pf_f:"Ж",
+pf_age:"Возраст",
+pf_level:"Уровень подготовки",
+pf_beginner:"Новичок",
+pf_mid:"Средний",
+pf_adv:"Продвинутый",
+pf_note_beginner:"3–4 упражнения по 2–3 подхода, старт на 70%, без сложной гимнастики.",
+pf_note_mid:"Стандартный объём и прогрессия.",
+pf_note_adv:"Ускоренная прогрессия: +2 повтора или +10 с вместо +1 и +5.",
+pf_inj:"Ограничения / болевые зоны",
+inj_shoulders:"Плечи",
+inj_lower_back:"Поясница",
+inj_knees:"Колени",
+inj_wrists_elbows:"Запястья/локти",
+pf_rebuilt:"Квест перестроен под профиль.",
+mf_hp:"Обхват бёдер",
+mfh_hp:"Необязательно: по самой широкой части ягодиц.",
+ev_rep2:"100% выполнено. Цель следующей тренировки: +2 повторения.",
+ev_sec10:"100% выполнено. Цель следующей тренировки: +10 секунд удержания.",
 tech_btn:"Техника",
 tech_title:"АНАЛИЗ ТЕХНИКИ...",
 tech_grip:"Хват",
@@ -479,7 +506,7 @@ tech_offline:"Нет соединения с интернетом.",
 tech_busy:"Сервер Gemini перегружен. Попробуй ещё раз.",
 tech_err:"Не удалось загрузить разбор. {e}",
 tech_base:"Вставить описание из библиотеки",
-techPrompt:"Ты — элитный тренер по силовой подготовке. Дай чёткий практический разбор техники одного упражнения. Отвечай строго на русском языке. grip: обязательно положение ладоней (прямой, обратный или нейтральный хват) и его ширина; без снаряда опиши положение кистей. setup: положение корпуса, ног и стартовая позиция. steps: 3–4 коротких шага выполнения с указанием вдоха и выдоха. mistakes: ровно 2 главные ошибки. Каждая строка — не длиннее 160 символов. Упражнение: ",
+techPrompt:"Ты — элитный тренер по силовой подготовке. Дай чёткий практический разбор техники одного упражнения. Отвечай строго на русском языке. grip: обязательно положение ладоней (прямой, обратный или нейтральный хват) и его ширина; без снаряда опиши положение кистей. setup: положение корпуса, ног и стартовая позиция. steps: 3–4 коротких шага выполнения с указанием вдоха и выдоха. mistakes: ровно 2 главные ошибки. Каждая строка — не длиннее 160 символов. Учитывай athlete (пол, возраст, уровень, injuries): при больной зоне подскажи, как её беречь. Упражнение: ",
 tab_quest:"Квест",
 tab_scan:"Сканер",
 tab_inv:"Инвентарь",
@@ -502,7 +529,7 @@ quotes:[[0,"Сто отжиманий, сто приседаний, сто ра�
 needn:[["Смит",["smith"]],["Скотт",["preacher"]],["наклонн[а-яё]* скамь|со спинкой",["bench"]],["римск|гиперэкстенз",["hyper"]],["кроссовер",["cross"]],["нижн[а-яё]* блок|горизонтальн[а-яё]* блок",["row"]],["верхн[а-яё]* блок",["lat","cross"]],["жим[а-яё]* ног[а-яё]* в платформ|платформ",["legpress"]],["бабочк|пек-дек",["pecdeck"]],["гравитрон",["gravit"]],["разгибани[а-яё]* ног|сгибани[а-яё]* ног",["legext","legcurl"]],["в рычажн[а-яё]* тренажёр",["rowm"]],["на носки в тренажёр",["calfm"]],["в тренажёре на плеч",["shoulderm"]],["от груди в тренажёр",["chestm"]]],
 musKeys:["основные","вспомогательные"],
 musRe:"основн[^:]*:\\s*([^;]+);?\\s*(?:вспомогат[^:]*:\\s*(.+))?",
-prompt:"Ты — ИИ-тренер «Системы». Составь тренировку на сегодня. Тип дня: «из поля day_type (strength — силовой, recovery — лёгкий прогрев)». Учитывай поле biometrics (ИМТ, BF%, LBM, статус и вывод) при выборе нагрузки. Подбирай типы упражнений и схему подходов под поле training_goal. Если в active_equipment отмечены зальные тренажёры, блоки, скамьи и стойки (rack, smith, preacher, hyper, lat, row, cross, legpress, legext, legcurl, pecdeck, chestm, shoulderm, rowm, gravit, calfm) — активно комбинируй базовые упражнения со свободными весами и работу в тренажёрах и блоках под training_goal (набор массы, сила, жиросжигание) и разнообразь выбор день ото дня. СТРОГО ЗАПРЕЩЕНО предлагать упражнения и оборудование, которых нет в списке active_equipment (скамью, раму, машину Смита, блоки и любые тренажёры, если они не отмечены); не придумывай оборудование. Кардио-тренажёры (treadmill, bike, elliptical, rower) — только для разминки и заминки, НЕ включай их в exercises. Для тренажёров вес бери из machine_weights_kg (для smith — из barbell_weights_kg). Если bench:false — вместо «Жим лёжа» и «Жим гантелей лёжа» используй «Жим штанги лёжа на полу» и «Жим гантелей лёжа на полу». Вес ставь только из списков barbell_weights_kg / dumbbell_weights_kg. В истории done — сумма повторений за все подходы, s — число подходов. Силовой день — 4–5 упражнений; лёгкий прогрев — 2–3 лёгких упражнения (30–40% рабочего веса или свой вес) для вчера уставших мышц. СТРОГО запрещено ставить упражнения на мышечные группы из списка yesterday_muscles: не дублируй вчерашние мышцы. Строго учитывай лимиты веса. ОБЯЗАТЕЛЬНО включай в тренировку снаряды из active_equipment (в том числе добавленные пользователем), подходящие по мышечной группе дня; в поле equipment указывай ключ снаряда или точное название пользовательского снаряда. Разнообразь калистенику и включай упражнения на кисти и предплечья (мышцы от локтя до кисти): продвинутые элементы (стойка «жабка» Frog Stand, L-sit, Planche lean, Dead Hang, вис на полотенце, отжимания на пальцах и на тыльной стороне кисти), а также Wrist Curls и Pinch Hold, если они подходят по инвентарю и мышечной группе дня. Отвечай предельно кратко. Для каждого упражнения: name_ru и name_en — название из 2–4 слов на русском и на английском; tech — техника строго на русском, 1–2 коротких предложения, не длиннее 140 символов: только хват и ключевое движение, без этапов и эссе. nutrition — совет по питанию на сегодня строго на русском, 1–2 предложения, не длиннее 160 символов. Верни ТОЛЬКО JSON по заданной схеме. Вес в кг (для собственного веса 0). Учитывай историю: при полном выполнении добавляй шаг веса, при частичном — снижай или сохраняй. Учитывай rpe_history (easy — можно чуть увеличить нагрузку, ok — по плану, max — не повышай вес и повторения), strength_benchmarks (откалиброванные максимумы) и player_class. ОБЯЗАТЕЛЬНЫЕ ПРАВИЛА: 1) в технике (tech) каждого упражнения явно указывай тип хвата: ладони на себя (обратный), от себя (прямой) или друг к другу (нейтральный). 2) Если в тренировку включена становая тяга (Deadlift), ставь её строго в конец основного силового блока — после всех остальных силовых упражнений, перед прессом и заминкой. 3) Для статических упражнений на удержание (Frog Stand / стойка «жабка», Plank / планка, L-sit, вис) всегда задавай нагрузку в секундах: в reps — число секунд. Для КАЖДОГО упражнения обязательно заполняй булево поле isTimed: isTimed=true для Стойки «жабка» (Frog Stand), планки и любых упражнений на удержание по времени, иначе isTimed=false. ЯЗЫК ОТВЕТА: tech и nutrition — только на русском; name_ru — на русском, name_en — на английском без русских букв. Данные: ",
+prompt:"Ты — ИИ-тренер «Системы». Составь тренировку на сегодня. Тип дня: «из поля day_type (strength — силовой, recovery — лёгкий прогрев)». Учитывай поле biometrics (ИМТ, BF%, LBM, статус и вывод) при выборе нагрузки. Подбирай типы упражнений и схему подходов под поле training_goal. Если в active_equipment отмечены зальные тренажёры, блоки, скамьи и стойки (rack, smith, preacher, hyper, lat, row, cross, legpress, legext, legcurl, pecdeck, chestm, shoulderm, rowm, gravit, calfm) — активно комбинируй базовые упражнения со свободными весами и работу в тренажёрах и блоках под training_goal (набор массы, сила, жиросжигание) и разнообразь выбор день ото дня. СТРОГО ЗАПРЕЩЕНО предлагать упражнения и оборудование, которых нет в списке active_equipment (скамью, раму, машину Смита, блоки и любые тренажёры, если они не отмечены); не придумывай оборудование. Кардио-тренажёры (treadmill, bike, elliptical, rower) — только для разминки и заминки, НЕ включай их в exercises. Для тренажёров вес бери из machine_weights_kg (для smith — из barbell_weights_kg). Если bench:false — вместо «Жим лёжа» и «Жим гантелей лёжа» используй «Жим штанги лёжа на полу» и «Жим гантелей лёжа на полу». Вес ставь только из списков barbell_weights_kg / dumbbell_weights_kg. В истории done — сумма повторений за все подходы, s — число подходов. Силовой день — 4–5 упражнений; лёгкий прогрев — 2–3 лёгких упражнения (30–40% рабочего веса или свой вес) для вчера уставших мышц. СТРОГО запрещено ставить упражнения на мышечные группы из списка yesterday_muscles: не дублируй вчерашние мышцы. Строго учитывай лимиты веса. ОБЯЗАТЕЛЬНО включай в тренировку снаряды из active_equipment (в том числе добавленные пользователем), подходящие по мышечной группе дня; в поле equipment указывай ключ снаряда или точное название пользовательского снаряда. Разнообразь калистенику и включай упражнения на кисти и предплечья (мышцы от локтя до кисти): продвинутые элементы (стойка «жабка» Frog Stand, L-sit, Planche lean, Dead Hang, вис на полотенце, отжимания на пальцах и на тыльной стороне кисти), а также Wrist Curls и Pinch Hold, если они подходят по инвентарю и мышечной группе дня. Отвечай предельно кратко. Для каждого упражнения: name_ru и name_en — название из 2–4 слов на русском и на английском; tech — техника строго на русском, 1–2 коротких предложения, не длиннее 140 символов: только хват и ключевое движение, без этапов и эссе. nutrition — совет по питанию на сегодня строго на русском, 1–2 предложения, не длиннее 160 символов. Верни ТОЛЬКО JSON по заданной схеме. Вес в кг (для собственного веса 0). Учитывай историю: при полном выполнении добавляй шаг веса, при частичном — снижай или сохраняй. Учитывай rpe_history (easy — можно чуть увеличить нагрузку, ok — по плану, max — не повышай вес и повторения), strength_benchmarks (откалиброванные максимумы) и player_class. ОБЯЗАТЕЛЬНЫЕ ПРАВИЛА: 1) в технике (tech) каждого упражнения явно указывай тип хвата: ладони на себя (обратный), от себя (прямой) или друг к другу (нейтральный). 2) Если в тренировку включена становая тяга (Deadlift), ставь её строго в конец основного силового блока — после всех остальных силовых упражнений, перед прессом и заминкой. 3) Для статических упражнений на удержание (Frog Stand / стойка «жабка», Plank / планка, L-sit, вис) всегда задавай нагрузку в секундах: в reps — число секунд. Для КАЖДОГО упражнения обязательно заполняй булево поле isTimed: isTimed=true для Стойки «жабка» (Frog Stand), планки и любых упражнений на удержание по времени, иначе isTimed=false. ЯЗЫК ОТВЕТА: tech и nutrition — только на русском; name_ru — на русском, name_en — на английском без русских букв. ПРОФИЛЬ ИГРОКА (поле athlete) важнее остальных правил: учитывай sex и age при нагрузке; injuries — больные зоны (shoulders, lower_back, knees, wrists_elbows), СТРОГО не ставь упражнения, которые их нагружают; training_level=beginner — 3–4 упражнения по 2–3 подхода, веса около 70% обычных, без Pike Push-ups, Frog Stand, Archer Push-ups и стоек на руках; advanced — можно прогрессировать быстрее. Данные: ",
 ex:{
 squat:{"n":"Приседания со штангой","i":["Гриф на задней части трапеций, стопы чуть шире плеч, корпус жёсткий.","Таз назад-вниз до параллели бёдер с полом, затем мощно встань.","Колени идут по линии носков, спина прямая, взгляд вперёд."],"m":"квадрицепсы, ягодичные|задняя поверхность бедра, мышцы кора, разгибатели спины","b":"вдох на спуске, выдох на подъёме; не округляй поясницу, не заваливай колени внутрь, не отрывай пятки."},
 bench_press:{"n":"Жим лёжа","i":["Лопатки сведены, стопы в пол, хват чуть шире плеч.","Опусти гриф к нижней части груди и выжми вверх по лёгкой дуге.","Локти под ~45° к корпусу, таз с лавки не отрывай."],"m":"большие грудные|передние дельты, трицепс, предплечья","b":"вдох при опускании, выдох при жиме; не отбивай гриф от груди, не отрывай таз, не разводи локти на 90°."},
@@ -587,6 +614,37 @@ preacher_bb_curl:{"n":"Сгибания штанги на скамье Скот�
 cable_crunch:{"n":"Скручивания на верхнем блоке","i":["Встань на колени под верхним блоком, канат у лба.","Скругли корпус, сближая локти с коленями, и медленно вернись.","Не тяни руками и не двигай таз, работает пресс."],"m":"прямая мышца живота|косые мышцы, сгибатели бедра","b":"выдох на усилии, вдох при возврате; без рывков и инерции, контролируй опускание."},
 roman_chair_crunch:{"n":"Скручивания на римском стуле","i":["Зафиксируй ноги, таз на опоре, руки скрещены на груди.","Скрутись вверх за счёт пресса и медленно вернись.","Не рви шею и не прогибай поясницу вниз."],"m":"прямая мышца живота|косые мышцы, сгибатели бедра","b":"выдох на усилии, вдох при возврате; без рывков и инерции, контролируй опускание."},
 floor_press:{"n":"Жим штанги лёжа на полу","i":["Лягте на спину на пол, колени согнуты, стопы упёрты в пол, лопатки сведены.","Плавно опускайте вес под контролем, пока трицепсы/локти не коснутся пола.","Сделайте паузу 1 секунду без отбива и мощно выжмите вверх."],"m":"большие грудные|передние дельты, трицепс, предплечья","b":"вдох при опускании, выдох при жиме; не бей локтями о пол, не отрывай таз и не разводи локти на 90°."},
+db_squeeze_press:{"n":"Жим гантелей вплотную лёжа на полу","i":["Лягте на спину, колени согнуты, гантели прижаты друг к другу над грудью.","Опускай вместе, не разрывая контакт, пока локти не коснутся пола.","Выжимай вверх, всё время с силой сдавливая гантели."],"m":"большие грудные|трицепс, передние дельты","b":"вдох вниз, выдох вверх; не расслабляй сжатие и не бей локтями о пол."},
+db_floor_fly:{"n":"Разводка гантелей лёжа на полу","i":["Лягте на спину, гантели над грудью, локти чуть согнуты.","Разведи руки в стороны, пока плечи мягко не коснутся пола.","Сведи гантели над грудью тем же дуговым движением."],"m":"большие грудные|передние дельты","b":"вдох при разведении, выдох при сведении; не бей локтями о пол и не разгибай их полностью."},
+incline_pushup:{"n":"Отжимания от возвышенности","i":["Ладони на столе, подоконнике или скамье чуть шире плеч, тело — прямая линия.","Опусти грудь к краю опоры.","Выжмись вверх, не отпуская корпус."],"m":"большие грудные|трицепс, передние дельты","b":"вдох вниз, выдох вверх; проверь, что опора не скользит, и не провисай тазом."},
+wide_pushup:{"n":"Широкие отжимания","i":["Упор лёжа, ладони заметно шире плеч, пальцы чуть в стороны.","Опусти грудь почти до пола.","Выжмись вверх, сводя грудные."],"m":"большие грудные|передние дельты, трицепс","b":"вдох вниз, выдох вверх; не ставь руки чрезмерно широко и не провисай."},
+diamond_pushup:{"n":"Алмазные отжимания","i":["Упор лёжа, ладони под грудью, большие и указательные пальцы образуют ромб.","Опусти грудь к ладоням, локти вдоль корпуса.","Выжмись до выпрямления рук."],"m":"трицепс, большие грудные|передние дельты, мышцы кора","b":"вдох вниз, выдох вверх; не разводи локти в стороны и не прогибайся."},
+db_row:{"n":"Тяга гантели одной рукой в наклоне","i":["Упрись свободной рукой в стул или колено, спина параллельна полу.","Тяни гантель к поясу, локоть вдоль корпуса.","Медленно опусти до растяжения спины и повтори, затем смени руку."],"m":"широчайшие|ромбовидные, задние дельты, бицепс","b":"выдох при тяге, вдох вниз; не скручивай корпус и не округляй поясницу."},
+db_bent_row:{"n":"Тяга двух гантелей в наклоне","i":["Наклонись с прямой спиной до 45°, гантели в опущенных руках.","Тяни обе гантели к поясу, сводя лопатки.","Плавно опусти руки, не выпрямляя корпус."],"m":"широчайшие, ромбовидные|задние дельты, бицепс, разгибатели спины","b":"выдох при тяге, вдох вниз; не раскачивайся и не округляй спину."},
+db_pullover:{"n":"Пуловер с гантелью на полу","i":["Лягте на спину, одну гантель держи двумя ладонями над грудью.","Отведи прямые, чуть согнутые руки за голову до касания пола гантелью.","Тяни гантель обратно над грудью за счёт спины."],"m":"широчайшие|большие грудные, трицепс","b":"вдох назад, выдох вперёд; прижимай поясницу и не бросай вес."},
+reverse_snow_angel:{"n":"Обратные снежные ангелы","i":["Лягте на живот, лоб у пола, руки вдоль тела, ладони вниз.","Приподними грудь и руки и проведи прямые руки дугой вперёд над головой.","Так же медленно верни руки к бёдрам."],"m":"ромбовидные, нижняя часть трапеций|задние дельты, разгибатели спины","b":"дыши ровно, выдох на движении; не задирай голову и не прогибайся рывком."},
+superman_hold:{"n":"Удержание «супермен»","i":["Лягте на живот, руки вытянуты вперёд ладонями вниз.","Одновременно приподними руки, грудь и ноги.","Держи положение, взгляд в пол, затем плавно опустись."],"m":"разгибатели спины|ягодичные, трапеции","b":"дыши ровно; не запрокидывай голову и не поднимайся через боль."},
+prone_ytw:{"n":"Подъёмы Y-T-W лёжа","i":["Лягте на живот, лоб у пола, большие пальцы вверх.","Подними руки буквой Y, затем T, затем W.","В каждой букве своди лопатки и делай паузу."],"m":"нижняя и средняя части трапеций|задние дельты, ромбовидные","b":"выдох на подъёме, вдох вниз; без рывков, шею держи нейтрально."},
+bird_dog:{"n":"«Охотничья собака»","i":["Встань на четвереньки: ладони под плечами, колени под тазом.","Вытяни противоположные руку и ногу в одну линию.","Верни и смени сторону, таз не качается."],"m":"разгибатели спины, мышцы кора|ягодичные, задние дельты","b":"выдох на вытяжении, вдох на возврате; не прогибай поясницу и не разворачивай таз."},
+db_goblet_squat:{"n":"Кубковые приседания с гантелью","i":["Держи одну гантель вертикально у груди двумя ладонями.","Присядь между коленями, локти внутри бёдер.","Встань, толкая пол всей стопой."],"m":"квадрицепсы, ягодичные|мышцы кора, верх спины","b":"вдох вниз, выдох вверх; не округляй спину и не отрывай пятки."},
+reverse_lunge:{"n":"Обратные выпады","i":["Стой прямо, руки на поясе.","Шагни назад и опустись, пока заднее колено почти не коснётся пола.","Оттолкнись передней ногой и вернись, меняй стороны."],"m":"квадрицепсы, ягодичные|задняя поверхность бедра, мышцы кора","b":"вдох вниз, выдох вверх; переднее колено над стопой, корпус вертикально."},
+glute_bridge:{"n":"Ягодичный мост","i":["Лягте на спину, колени согнуты, стопы на ширине таза у ягодиц.","Подними таз до прямой линии от плеч до колен.","Сожми ягодицы на секунду и плавно опусти."],"m":"ягодичные|задняя поверхность бедра, мышцы кора","b":"выдох наверх, вдох вниз; не переразгибай поясницу."},
+calf_raise:{"n":"Подъёмы на носки стоя","i":["Стой на полу или краю ступеньки, придерживаясь за опору.","Поднимись на носки как можно выше.","Задержись и медленно опусти пятки."],"m":"икроножные|камбаловидные","b":"выдох вверх, вдох вниз; не пружинь и не заваливай стопы наружу."},
+db_front_raise:{"n":"Подъёмы гантелей перед собой","i":["Стой прямо, гантели у передней поверхности бёдер.","Подними прямые, чуть согнутые руки до уровня плеч.","Медленно опусти, не раскачиваясь."],"m":"передние дельты|верх груди, трапеции","b":"выдох вверх, вдох вниз; не помогай корпусом и не поднимай выше плеч."},
+db_rear_delt_fly:{"n":"Разводка гантелей в наклоне на заднюю дельту","i":["Наклонись с прямой спиной, гантели под грудью, локти чуть согнуты.","Разведи руки в стороны до уровня спины.","Задержись и плавно сведи обратно."],"m":"задние дельты|ромбовидные, средняя часть трапеций","b":"выдох при разведении, вдох вниз; без рывков и округления спины."},
+db_shoulder_press:{"n":"Жим гантелей стоя","i":["Стой ровно, гантели у плеч, пресс и ягодицы напряжены.","Выжми гантели над головой.","Плавно опусти к плечам."],"m":"передние и средние дельты|трицепс, верх груди, мышцы кора","b":"выдох вверх, вдох вниз; не прогибай поясницу."},
+wall_angel:{"n":"«Ангелы» у стены","i":["Прижмись к стене затылком, лопатками и тазом, руки буквой W.","Медленно скользи руками вверх по стене.","Вернись вниз, сводя лопатки."],"m":"средние и задние дельты|трапеции, вращательная манжета","b":"дыши ровно; двигайся только без боли и не прогибай поясницу."},
+shoulder_tap:{"n":"Касания плеч в упоре лёжа","i":["Упор лёжа на прямых руках, стопы чуть шире таза.","Коснись ладонью противоположного плеча.","Поставь руку и повтори другой, таз неподвижен."],"m":"передние дельты, мышцы кора|трицепс, грудь","b":"дыши ровно; не качай тазом и не проваливай лопатки."},
+arm_circles:{"n":"Круги руками на время","i":["Стой прямо, руки в стороны на уровне плеч, ладони вниз.","Делай небольшие круги вперёд половину времени.","Вторую половину — назад, не опуская рук."],"m":"средние дельты|трапеции, передние дельты","b":"дыши ровно; не поднимай плечи к ушам."},
+db_skullcrusher:{"n":"Французский жим с гантелями на полу","i":["Лягте на спину, гантели над плечами, руки прямые.","Сгибая только локти, опусти гантели к полу у головы.","Разогни руки обратно."],"m":"трицепс|предплечья","b":"вдох вниз, выдох вверх; не разводи локти и держи кисти прямо."},
+db_hammer_curl:{"n":"Молотки с гантелями","i":["Стой прямо, гантели по бокам, ладони к бёдрам.","Согни руки, не поворачивая кисти, локти у корпуса.","Медленно опусти."],"m":"плечевая мышца, бицепс|плечелучевая, предплечья","b":"выдох вверх, вдох вниз; не раскачивай корпус."},
+sphinx_pushup:{"n":"Отжимания сфинкса на трицепс","i":["Упор на предплечьях, ладони вниз, тело — прямая линия.","Нажми ладонями и выпрями локти, поднимаясь в упор на руках.","Плавно опустись на предплечья."],"m":"трицепс|мышцы кора, передние дельты","b":"выдох вверх, вдох вниз; начни с колен, если тяжело, и не прогибайся."},
+towel_curl:{"n":"Изометрическое сгибание с полотенцем","i":["Наступи на середину полотенца, концы держи снизу.","Согни локти на 90° и тяни вверх со всей силы.","Держи усилие заданное время."],"m":"бицепс|плечевая мышца, предплечья","b":"дыши ровно, не задерживай дыхание; спину держи прямо."},
+plank:{"n":"Планка на предплечьях","i":["Локти под плечами, стопы вместе или на ширине таза.","Вытяни тело в прямую линию, напряги пресс и ягодицы.","Удерживай положение заданное время."],"m":"прямая и поперечная мышцы живота|ягодичные, плечи","b":"дыши ровно; не проваливай поясницу и не поднимай таз."},
+dead_bug:{"n":"«Мёртвый жук»","i":["Лягте на спину, руки к потолку, колени согнуты на 90°.","Опусти противоположные руку и ногу почти до пола.","Верни и повтори другой стороной, поясница прижата."],"m":"поперечная и прямая мышцы живота|сгибатели бедра","b":"выдох на опускании, вдох на возврате; не отрывай поясницу."},
+db_russian_twist:{"n":"Русский твист с гантелью","i":["Сядь, колени согнуты, корпус чуть отклонён, гантель в обеих руках.","Поверни корпус и коснись гантелью пола сбоку.","Поверни в другую сторону."],"m":"косые мышцы живота|прямая мышца, сгибатели бедра","b":"выдох на повороте; не округляй спину и не дёргай вес."},
+db_side_bend:{"n":"Боковые наклоны с гантелью","i":["Стой прямо, гантель в одной руке, другая за головой.","Наклонись в сторону гантели.","Вернись за счёт косых мышц, затем смени сторону."],"m":"косые мышцы живота|квадратная мышца поясницы","b":"вдох вниз, выдох вверх; наклон строго в сторону, без рывков."},
+db_sit_up:{"n":"Подъём корпуса с гантелью","i":["Лягте на спину, колени согнуты, гантель у груди.","Поднимись в положение сидя за счёт пресса.","Медленно опустись."],"m":"прямая мышца живота|сгибатели бедра","b":"выдох вверх, вдох вниз; не тяни шею и не рви корпус."},
 db_floor_press:{"n":"Жим гантелей лёжа на полу","i":["Лягте на спину на пол, колени согнуты, стопы упёрты в пол, лопатки сведены.","Плавно опускайте вес под контролем, пока трицепсы/локти не коснутся пола.","Сделайте паузу 1 секунду без отбива и мощно выжмите вверх."],"m":"большие грудные|передние дельты, трицепс, стабилизаторы плеча","b":"вдох при опускании, выдох при жиме; не бей локтями о пол, не отрывай таз и не разводи локти на 90°."}}};
 /*/I18N-RU*/
 const I18N_EN={
@@ -642,7 +700,12 @@ ex_hint:"Do as many clean reps as you can and enter your real result.",
 ex_need_bw:"Pass mark: {n}+ reps.",
 ex_need_w:"Pass mark: estimated 1RM of {n}+ kg (weight × reps).",
 ex_done:"Finish exam",
-ex_cancel:"Later",
+ex_cancel:"Cancel",
+ex_postpone:"Postpone Exam",
+ex_7days:"for 7 days",
+ex_later:"Exam postponed until {d}",
+ex_now:"Take Exam Now",
+ex_rank:"Current rank: {r}",
 ex_bad:"Complete the warm-up and enter a valid result.",
 ex_fail:"Exam not passed. The result is saved as your benchmark — come back stronger.",
 ex_tpl:"Result: {x} — {reps} reps{w}. Estimated 1RM {e1} kg, relative strength coefficient {c} (body weight, height and lean mass considered). Working weights and reps are calibrated.",
@@ -990,6 +1053,28 @@ modeSet:"Day mode: {t}.",
 demoDone:"Test data loaded (level 2).",
 installing:"Installing update…",
 dontClose:"Don't close the app",
+pf_title:"PLAYER PROFILE",
+pf_sex:"Sex",
+pf_m:"Male",
+pf_f:"Female",
+pf_age:"Age",
+pf_level:"Training level",
+pf_beginner:"Beginner",
+pf_mid:"Intermediate",
+pf_adv:"Advanced",
+pf_note_beginner:"3–4 exercises of 2–3 sets, start at 70%, no hard gymnastics.",
+pf_note_mid:"Standard volume and progression.",
+pf_note_adv:"Faster progression: +2 reps or +10 s instead of +1 and +5.",
+pf_inj:"Limitations / sore areas",
+inj_shoulders:"Shoulders",
+inj_lower_back:"Lower Back",
+inj_knees:"Knees",
+inj_wrists_elbows:"Wrists/Elbows",
+pf_rebuilt:"Quest rebuilt for your profile.",
+mf_hp:"Hips",
+mfh_hp:"Optional: around the widest part of your glutes.",
+ev_rep2:"100% done. Next workout target: +2 reps.",
+ev_sec10:"100% done. Next workout target: +10 seconds of hold.",
 tech_btn:"Technique",
 tech_title:"ANALYZING TECHNIQUE...",
 tech_grip:"Grip",
@@ -1002,7 +1087,7 @@ tech_offline:"No internet connection.",
 tech_busy:"The Gemini server is busy. Try again.",
 tech_err:"Couldn't load the breakdown. {e}",
 tech_base:"Insert the built-in library description",
-techPrompt:"You are an elite strength coach. Give a clear, practical technique breakdown of one exercise. Answer strictly in English. grip: always state the palm position (overhand, underhand or neutral) and the grip width; with no implement describe the hand position. setup: torso, legs and the start position. steps: 3-4 short execution steps with inhale and exhale. mistakes: exactly 2 main mistakes. Each string at most 160 characters. Exercise: ",
+techPrompt:"You are an elite strength coach. Give a clear, practical technique breakdown of one exercise. Answer strictly in English. grip: always state the palm position (overhand, underhand or neutral) and the grip width; with no implement describe the hand position. setup: torso, legs and the start position. steps: 3-4 short execution steps with inhale and exhale. mistakes: exactly 2 main mistakes. Each string at most 160 characters. Account for athlete (sex, age, level, injuries): with a sore area, say how to protect it. Exercise: ",
 tab_quest:"Quest",
 tab_scan:"Scanner",
 tab_inv:"Gear",
@@ -1025,7 +1110,7 @@ quotes:[[0,"A hundred push-ups, a hundred squats, a hundred sit-ups — every da
 musKeys:["primary","secondary"],
 musRe:"primary[^:]*:\\s*([^;]+);?\\s*(?:secondary[^:]*:\\s*(.+))?",
 needn:[["smith",["smith"]],["preacher",["preacher"]],["incline|backrest",["bench"]],["roman chair|hyperextension|back extension",["hyper"]],["crossover",["cross"]],["low cable|seated cable",["row"]],["pulldown|high pulley",["lat","cross"]],["leg press",["legpress"]],["pec ?deck",["pecdeck"]],["assisted (pull|dip)",["gravit"]],["leg (extension|curl)",["legext","legcurl"]],["machine row|lever row",["rowm"]],["machine calf",["calfm"]],["(machine shoulder|shoulder press machine)",["shoulderm"]],["(machine chest|chest press machine)",["chestm"]]],
-prompt:"You are the AI coach of \"the System\". Build today's workout. The day type is in the day_type field (strength, or recovery = light warm-up). Use the biometrics field (BMI, body fat, LBM, status and verdict) when choosing the load. Match exercise types and set schemes to training_goal. If gym machines, cables, benches and racks are present in active_equipment (rack, smith, preacher, hyper, lat, row, cross, legpress, legext, legcurl, pecdeck, chestm, shoulderm, rowm, gravit, calfm), actively combine free-weight basics with machine and cable work according to training_goal and vary the choice day to day. It is STRICTLY FORBIDDEN to suggest exercises or equipment that are not listed in active_equipment; do not invent equipment. Cardio machines (treadmill, bike, elliptical, rower) are only for warm-up and cool-down, do NOT include them in exercises. For machines take weights from machine_weights_kg (for smith from barbell_weights_kg). If bench:false, use \"Barbell Floor Press\" and \"Dumbbell Floor Press\" instead of bench presses. Use only weights from barbell_weights_kg / dumbbell_weights_kg. In history, done is the total reps over all sets and s is the number of sets. A strength day has 4–5 exercises; a light warm-up has 2–3 light exercises (30–40% of working weight or bodyweight) for yesterday's tired muscles. STRICTLY do not use muscle groups listed in yesterday_muscles. Strictly respect weight limits. ALWAYS include suitable items from active_equipment (including user-added ones); in the equipment field give the equipment key or the exact custom item name. Vary calisthenics and include wrist and forearm work (frog stand, L-sit, planche lean, dead hang, towel hang, fingertip push-ups, wrist-roll push-ups, wrist curls, pinch hold) when it fits the equipment and muscle group. Be extremely brief. For every exercise: name_ru and name_en are 2–4 word names in Russian and in English; tech is in English only, 1–2 short sentences, at most 140 characters: just the grip and the key movement, no step lists or essays. nutrition is one tip for today in English, 1–2 sentences, at most 160 characters. MANDATORY RULES: 1) in the tech of every exercise explicitly state the grip type: palms facing you (underhand/supinated), palms facing away (overhand/pronated) or palms facing each other (neutral). 2) If a Deadlift is included, place it strictly at the end of the main strength block — after all other strength exercises, before abs and cool-down. 3) For static holds (Frog Stand, Plank, L-sit, hangs) always prescribe the load in seconds: reps = number of seconds. EVERY exercise must contain the boolean field isTimed: set isTimed=true for Frog Stand, Plank and any time-based hold, otherwise isTimed=false. Return ONLY JSON matching the given schema. Weight is in kg (0 for bodyweight). Take into account rpe_history (easy — you may raise the load slightly, ok — as planned, max — do not raise weight or reps), strength_benchmarks (calibrated maxes) and player_class. Use the history: after full completion add a weight step, after partial completion lower or keep it. RESPONSE LANGUAGE: tech and nutrition in English only; name_ru in Russian, name_en in English. Data: ",
+prompt:"You are the AI coach of \"the System\". Build today's workout. The day type is in the day_type field (strength, or recovery = light warm-up). Use the biometrics field (BMI, body fat, LBM, status and verdict) when choosing the load. Match exercise types and set schemes to training_goal. If gym machines, cables, benches and racks are present in active_equipment (rack, smith, preacher, hyper, lat, row, cross, legpress, legext, legcurl, pecdeck, chestm, shoulderm, rowm, gravit, calfm), actively combine free-weight basics with machine and cable work according to training_goal and vary the choice day to day. It is STRICTLY FORBIDDEN to suggest exercises or equipment that are not listed in active_equipment; do not invent equipment. Cardio machines (treadmill, bike, elliptical, rower) are only for warm-up and cool-down, do NOT include them in exercises. For machines take weights from machine_weights_kg (for smith from barbell_weights_kg). If bench:false, use \"Barbell Floor Press\" and \"Dumbbell Floor Press\" instead of bench presses. Use only weights from barbell_weights_kg / dumbbell_weights_kg. In history, done is the total reps over all sets and s is the number of sets. A strength day has 4–5 exercises; a light warm-up has 2–3 light exercises (30–40% of working weight or bodyweight) for yesterday's tired muscles. STRICTLY do not use muscle groups listed in yesterday_muscles. Strictly respect weight limits. ALWAYS include suitable items from active_equipment (including user-added ones); in the equipment field give the equipment key or the exact custom item name. Vary calisthenics and include wrist and forearm work (frog stand, L-sit, planche lean, dead hang, towel hang, fingertip push-ups, wrist-roll push-ups, wrist curls, pinch hold) when it fits the equipment and muscle group. Be extremely brief. For every exercise: name_ru and name_en are 2–4 word names in Russian and in English; tech is in English only, 1–2 short sentences, at most 140 characters: just the grip and the key movement, no step lists or essays. nutrition is one tip for today in English, 1–2 sentences, at most 160 characters. MANDATORY RULES: 1) in the tech of every exercise explicitly state the grip type: palms facing you (underhand/supinated), palms facing away (overhand/pronated) or palms facing each other (neutral). 2) If a Deadlift is included, place it strictly at the end of the main strength block — after all other strength exercises, before abs and cool-down. 3) For static holds (Frog Stand, Plank, L-sit, hangs) always prescribe the load in seconds: reps = number of seconds. EVERY exercise must contain the boolean field isTimed: set isTimed=true for Frog Stand, Plank and any time-based hold, otherwise isTimed=false. Return ONLY JSON matching the given schema. Weight is in kg (0 for bodyweight). Take into account rpe_history (easy — you may raise the load slightly, ok — as planned, max — do not raise weight or reps), strength_benchmarks (calibrated maxes) and player_class. Use the history: after full completion add a weight step, after partial completion lower or keep it. RESPONSE LANGUAGE: tech and nutrition in English only; name_ru in Russian, name_en in English. PLAYER PROFILE (the athlete field) overrides the other rules: account for sex and age when loading; injuries are sore areas (shoulders, lower_back, knees, wrists_elbows), STRICTLY do not prescribe exercises that load them; training_level=beginner means 3–4 exercises of 2–3 sets at about 70% of usual weights, with no pike push-ups, frog stand, archer push-ups or handstands; advanced may progress faster. Data: ",
 ex:{
 squat:{"n":"Barbell Squat","i":["Bar on your upper traps, feet slightly wider than shoulders, torso tight.","Sit back and down until thighs are parallel to the floor, then drive up hard.","Knees track over toes, back straight, eyes forward."],"m":"quads, glutes|hamstrings, core, spinal erectors","b":"inhale on the way down, exhale on the way up; don't round your lower back, let knees cave in or lift your heels."},
 bench_press:{"n":"Bench Press","i":["Shoulder blades squeezed, feet on the floor, grip slightly wider than shoulders.","Lower the bar to your lower chest and press up in a slight arc.","Elbows about 45° to your torso, hips stay on the bench."],"m":"pectorals|front delts, triceps, forearms","b":"inhale as you lower, exhale as you press; don't bounce the bar, lift your hips or flare elbows to 90°."},
@@ -1110,6 +1195,37 @@ preacher_bb_curl:{"n":"Barbell Preacher Curl","i":["Armpits and upper arms on th
 cable_crunch:{"n":"Cable Crunch","i":["Kneel under the high pulley, rope by your forehead.","Round your torso, bringing elbows toward knees, and return slowly.","Don't pull with arms or move your hips; abs do the work."],"m":"rectus abdominis|obliques, hip flexors","b":"exhale on the effort, inhale on the return; no jerking or momentum, control the lowering."},
 roman_chair_crunch:{"n":"Roman Chair Crunch","i":["Feet secured, hips on the support, arms crossed on your chest.","Curl up with your abs and return slowly.","Don't jerk your neck or arch down."],"m":"rectus abdominis|obliques, hip flexors","b":"exhale on the effort, inhale on the return; no jerking or momentum, control the lowering."},
 floor_press:{"n":"Barbell Floor Press","i":["Lie on your back on the floor, knees bent, feet planted, shoulder blades squeezed.","Lower the weight under control until your triceps/elbows touch the floor.","Pause 1 second without bouncing and press up hard."],"m":"pectorals|front delts, triceps, forearms","b":"inhale as you lower, exhale as you press; don't bang your elbows on the floor, lift your hips or flare elbows to 90°."},
+db_squeeze_press:{"n":"Dumbbell Squeeze Floor Press","i":["Lie on your back, knees bent, dumbbells pressed together above your chest.","Lower them together without losing contact until your elbows touch the floor.","Press up, squeezing the dumbbells hard the whole time."],"m":"pectorals|triceps, front delts","b":"inhale down, exhale up; don't lose the squeeze or bang your elbows on the floor."},
+db_floor_fly:{"n":"Dumbbell Floor Flyes","i":["Lie on your back, dumbbells over your chest, elbows slightly bent.","Open your arms until your upper arms touch the floor softly.","Bring the dumbbells together along the same arc."],"m":"pectorals|front delts","b":"inhale opening, exhale closing; don't hit the floor with your elbows or lock them out."},
+incline_pushup:{"n":"Incline Push-ups","i":["Hands on a table, sill or bench slightly wider than shoulders, body in one line.","Lower your chest to the edge of the support.","Press back up with a tight torso."],"m":"pectorals|triceps, front delts","b":"inhale down, exhale up; make sure the support can't slide and don't let your hips sag."},
+wide_pushup:{"n":"Wide Push-ups","i":["Plank position, hands well outside your shoulders, fingers slightly turned out.","Lower your chest almost to the floor.","Press up, squeezing your chest."],"m":"pectorals|front delts, triceps","b":"inhale down, exhale up; don't go excessively wide or sag."},
+diamond_pushup:{"n":"Diamond Push-ups","i":["Plank position, hands under your chest, thumbs and index fingers forming a diamond.","Lower your chest to your hands, elbows close to your body.","Press until your arms are straight."],"m":"triceps, pectorals|front delts, core","b":"inhale down, exhale up; don't flare your elbows or arch your back."},
+db_row:{"n":"One-Arm Dumbbell Row","i":["Brace your free hand on a chair or knee, back parallel to the floor.","Pull the dumbbell to your hip, elbow close to your side.","Lower slowly to a full stretch, then switch arms."],"m":"lats|rhomboids, rear delts, biceps","b":"exhale pulling, inhale lowering; don't twist your torso or round your lower back."},
+db_bent_row:{"n":"Bent-Over Dumbbell Row","i":["Hinge to 45° with a flat back, dumbbells hanging.","Row both dumbbells to your waist, squeezing your shoulder blades.","Lower smoothly without standing up."],"m":"lats, rhomboids|rear delts, biceps, spinal erectors","b":"exhale pulling, inhale lowering; don't swing or round your back."},
+db_pullover:{"n":"Dumbbell Floor Pullover","i":["Lie on your back holding one dumbbell with both palms above your chest.","Take your slightly bent arms overhead until the weight touches the floor.","Pull it back over your chest using your lats."],"m":"lats|pectorals, triceps","b":"inhale back, exhale forward; keep your lower back down and don't drop the weight."},
+reverse_snow_angel:{"n":"Reverse Snow Angels","i":["Lie face down, forehead near the floor, arms by your sides, palms down.","Lift your chest and arms and sweep straight arms overhead.","Sweep them slowly back to your hips."],"m":"rhomboids, lower traps|rear delts, spinal erectors","b":"breathe steadily, exhale on the sweep; don't crane your neck or jerk into an arch."},
+superman_hold:{"n":"Superman Hold","i":["Lie face down, arms extended forward, palms down.","Lift your arms, chest and legs together.","Hold with eyes to the floor, then lower smoothly."],"m":"spinal erectors|glutes, traps","b":"keep breathing; don't throw your head back or push through pain."},
+prone_ytw:{"n":"Prone Y-T-W Raises","i":["Lie face down, forehead near the floor, thumbs up.","Raise your arms in a Y, then a T, then a W.","Squeeze your shoulder blades and pause in each letter."],"m":"lower and mid traps|rear delts, rhomboids","b":"exhale lifting, inhale lowering; no jerking, keep your neck neutral."},
+bird_dog:{"n":"Bird Dog","i":["Get on all fours: hands under shoulders, knees under hips.","Extend the opposite arm and leg into one line.","Return and switch sides without rocking your hips."],"m":"spinal erectors, core|glutes, rear delts","b":"exhale reaching, inhale returning; don't arch your lower back or rotate your hips."},
+db_goblet_squat:{"n":"Dumbbell Goblet Squat","i":["Hold one dumbbell upright at your chest with both palms.","Squat between your knees, elbows inside your thighs.","Stand up, pushing through your whole foot."],"m":"quads, glutes|core, upper back","b":"inhale down, exhale up; don't round your back or lift your heels."},
+reverse_lunge:{"n":"Reverse Lunges","i":["Stand tall with hands on your hips.","Step back and lower until the rear knee almost touches the floor.","Drive through the front foot to return and alternate."],"m":"quads, glutes|hamstrings, core","b":"inhale down, exhale up; front knee over the foot, torso upright."},
+glute_bridge:{"n":"Glute Bridge","i":["Lie on your back, knees bent, feet hip-width near your glutes.","Lift your hips into one line from shoulders to knees.","Squeeze your glutes for a second and lower smoothly."],"m":"glutes|hamstrings, core","b":"exhale up, inhale down; don't overextend your lower back."},
+calf_raise:{"n":"Standing Calf Raises","i":["Stand on the floor or a step edge, holding a support.","Rise onto your toes as high as you can.","Pause and lower your heels slowly."],"m":"gastrocnemius|soleus","b":"exhale up, inhale down; don't bounce or roll your ankles out."},
+db_front_raise:{"n":"Dumbbell Front Raises","i":["Stand tall, dumbbells in front of your thighs.","Raise slightly bent arms to shoulder height.","Lower slowly without swinging."],"m":"front delts|upper chest, traps","b":"exhale up, inhale down; don't use your torso or go above shoulder height."},
+db_rear_delt_fly:{"n":"Bent-Over Rear Delt Flyes","i":["Hinge with a flat back, dumbbells under your chest, elbows slightly bent.","Open your arms until level with your back.","Pause and return smoothly."],"m":"rear delts|rhomboids, mid traps","b":"exhale opening, inhale closing; no jerking or rounding your back."},
+db_shoulder_press:{"n":"Dumbbell Shoulder Press","i":["Stand tall, dumbbells at your shoulders, abs and glutes tight.","Press the dumbbells overhead.","Lower smoothly to your shoulders."],"m":"front and side delts|triceps, upper chest, core","b":"exhale up, inhale down; don't arch your lower back."},
+wall_angel:{"n":"Wall Angels","i":["Stand with head, shoulder blades and hips against a wall, arms in a W.","Slide your arms slowly up the wall.","Return down, squeezing your shoulder blades."],"m":"side and rear delts|traps, rotator cuff","b":"breathe steadily; move only in a pain-free range and don't arch your back."},
+shoulder_tap:{"n":"Shoulder Taps","i":["Start in a high push-up position, feet slightly wider than hips.","Tap the opposite shoulder with one hand.","Put it down and switch, hips staying still."],"m":"front delts, core|triceps, chest","b":"breathe steadily; don't rock your hips or sink between your shoulders."},
+arm_circles:{"n":"Arm Circles for Time","i":["Stand tall, arms out at shoulder height, palms down.","Make small forward circles for half the time.","Circle backward for the rest without dropping your arms."],"m":"side delts|traps, front delts","b":"keep breathing; don't shrug your shoulders to your ears."},
+db_skullcrusher:{"n":"Dumbbell Floor Skullcrushers","i":["Lie on your back, dumbbells above your shoulders, arms straight.","Bending only your elbows, lower the dumbbells beside your head.","Extend your arms again."],"m":"triceps|forearms","b":"inhale down, exhale up; don't flare your elbows, keep wrists straight."},
+db_hammer_curl:{"n":"Hammer Curls","i":["Stand tall, dumbbells by your sides, palms facing your thighs.","Curl without rotating your wrists, elbows close.","Lower slowly."],"m":"brachialis, biceps|brachioradialis, forearms","b":"exhale up, inhale down; don't swing your torso."},
+sphinx_pushup:{"n":"Sphinx Push-ups","i":["Rest on your forearms, palms down, body in one line.","Press through your palms and straighten your elbows.","Lower smoothly back onto your forearms."],"m":"triceps|core, front delts","b":"exhale up, inhale down; drop to your knees if needed and don't sag."},
+towel_curl:{"n":"Isometric Towel Curl Hold","i":["Stand on the middle of a towel, holding both ends from below.","Bend your elbows to 90° and pull up as hard as you can.","Hold the effort for the set time."],"m":"biceps|brachialis, forearms","b":"keep breathing, never hold your breath; back straight."},
+plank:{"n":"Forearm Plank","i":["Elbows under shoulders, feet together or hip-width.","Make one straight line, bracing abs and glutes.","Hold for the set time."],"m":"rectus and transverse abdominis|glutes, shoulders","b":"keep breathing; don't let your lower back sag or hips rise."},
+dead_bug:{"n":"Dead Bug","i":["Lie on your back, arms to the ceiling, knees bent at 90°.","Lower the opposite arm and leg almost to the floor.","Return and switch sides, lower back pressed down."],"m":"transverse and rectus abdominis|hip flexors","b":"exhale lowering, inhale returning; don't let your lower back lift."},
+db_russian_twist:{"n":"Dumbbell Russian Twist","i":["Sit with knees bent, leaning back slightly, one dumbbell in both hands.","Rotate and tap the dumbbell beside you.","Rotate to the other side."],"m":"obliques|rectus abdominis, hip flexors","b":"exhale on each turn; don't round your back or jerk the weight."},
+db_side_bend:{"n":"Dumbbell Side Bend","i":["Stand tall, a dumbbell in one hand, the other behind your head.","Bend toward the weight.","Return using your obliques, then switch."],"m":"obliques|quadratus lumborum","b":"inhale down, exhale up; bend straight to the side, no jerking."},
+db_sit_up:{"n":"Dumbbell Sit-up","i":["Lie on your back, knees bent, a dumbbell at your chest.","Sit up using your abs.","Lower slowly."],"m":"rectus abdominis|hip flexors","b":"exhale up, inhale down; don't pull your neck or heave."},
 db_floor_press:{"n":"Dumbbell Floor Press","i":["Lie on your back on the floor, knees bent, feet planted, shoulder blades squeezed.","Lower the weight under control until your triceps/elbows touch the floor.","Pause 1 second without bouncing and press up hard."],"m":"pectorals|front delts, triceps, shoulder stabilizers","b":"inhale as you lower, exhale as you press; don't bang your elbows on the floor, lift your hips or flare elbows to 90°."}}};
 const I18N={ru:I18N_RU,en:I18N_EN};
 const FLOOR_GRIP={floor_press:'over',db_floor_press:'neutral'};
@@ -1195,8 +1311,47 @@ const LIB=[
 {"n":"preacher_db_curl","e":"dumbbells","m":"arms","w":10,"s":3,"r":10,"st":"str","q":["preacher"],"g":1,"grip":"under"},
 {"n":"preacher_bb_curl","e":"barbell","m":"arms","w":25,"s":3,"r":10,"st":"str","q":["preacher"],"g":1,"grip":"under"},
 {"n":"cable_crunch","e":"cross","m":"core","w":25,"s":3,"r":15,"st":"end","g":1,"grip":"neutral"},
-{"n":"roman_chair_crunch","e":"hyper","m":"core","w":0,"s":3,"r":15,"st":"end","g":1}];
-let LANG='ru';
+{"n":"roman_chair_crunch","e":"hyper","m":"core","w":0,"s":3,"r":15,"st":"end","g":1},
+{"n":"db_squeeze_press","e":"dumbbells","m":"chest","w":14,"s":3,"r":12,"st":"str","grip":"neutral"},
+{"n":"db_floor_fly","e":"dumbbells","m":"chest","w":8,"s":3,"r":12,"st":"str","grip":"neutral"},
+{"n":"incline_pushup","e":"bodyweight","m":"chest","w":0,"s":3,"r":12,"st":"str"},
+{"n":"wide_pushup","e":"bodyweight","m":"chest","w":0,"s":3,"r":12,"st":"str"},
+{"n":"diamond_pushup","e":"bodyweight","m":"chest","w":0,"s":3,"r":8,"st":"str"},
+{"n":"db_row","e":"dumbbells","m":"back","w":20,"s":3,"r":10,"st":"str","grip":"neutral"},
+{"n":"db_bent_row","e":"dumbbells","m":"back","w":16,"s":3,"r":10,"st":"str","grip":"neutral"},
+{"n":"db_pullover","e":"dumbbells","m":"back","w":14,"s":3,"r":12,"st":"str","grip":"neutral"},
+{"n":"reverse_snow_angel","e":"bodyweight","m":"back","w":0,"s":3,"r":12,"st":"str"},
+{"n":"superman_hold","e":"bodyweight","m":"back","w":0,"s":3,"r":20,"st":"str","timed":1},
+{"n":"prone_ytw","e":"bodyweight","m":"back","w":0,"s":3,"r":10,"st":"str"},
+{"n":"bird_dog","e":"bodyweight","m":"back","w":0,"s":3,"r":12,"st":"con"},
+{"n":"db_goblet_squat","e":"dumbbells","m":"legs","w":18,"s":3,"r":10,"st":"end","grip":"neutral"},
+{"n":"reverse_lunge","e":"bodyweight","m":"legs","w":0,"s":3,"r":12,"st":"end"},
+{"n":"glute_bridge","e":"bodyweight","m":"legs","w":0,"s":3,"r":15,"st":"end"},
+{"n":"calf_raise","e":"bodyweight","m":"legs","w":0,"s":3,"r":20,"st":"end"},
+{"n":"db_front_raise","e":"dumbbells","m":"shoulders","w":6,"s":3,"r":12,"st":"str","grip":"over"},
+{"n":"db_rear_delt_fly","e":"dumbbells","m":"shoulders","w":6,"s":3,"r":15,"st":"str","grip":"neutral"},
+{"n":"db_shoulder_press","e":"dumbbells","m":"shoulders","w":14,"s":3,"r":10,"st":"str","grip":"over"},
+{"n":"wall_angel","e":"bodyweight","m":"shoulders","w":0,"s":3,"r":12,"st":"str"},
+{"n":"shoulder_tap","e":"bodyweight","m":"shoulders","w":0,"s":3,"r":16,"st":"con"},
+{"n":"arm_circles","e":"bodyweight","m":"shoulders","w":0,"s":3,"r":30,"st":"end","timed":1},
+{"n":"db_skullcrusher","e":"dumbbells","m":"arms","w":8,"s":3,"r":12,"st":"str","grip":"neutral"},
+{"n":"db_hammer_curl","e":"dumbbells","m":"arms","w":12,"s":3,"r":12,"st":"str","grip":"neutral"},
+{"n":"sphinx_pushup","e":"bodyweight","m":"arms","w":0,"s":3,"r":8,"st":"str"},
+{"n":"towel_curl","e":"bodyweight","m":"arms","w":0,"s":3,"r":20,"st":"str","grip":"under","timed":1},
+{"n":"plank","e":"bodyweight","m":"core","w":0,"s":3,"r":30,"st":"con","timed":1},
+{"n":"dead_bug","e":"bodyweight","m":"core","w":0,"s":3,"r":12,"st":"con"},
+{"n":"db_russian_twist","e":"dumbbells","m":"core","w":8,"s":3,"r":16,"st":"con","grip":"neutral"},
+{"n":"db_side_bend","e":"dumbbells","m":"core","w":14,"s":3,"r":12,"st":"con","grip":"neutral"},
+{"n":"db_sit_up","e":"dumbbells","m":"core","w":8,"s":3,"r":12,"st":"con","grip":"neutral"}];
+// avoidIf: sore areas with which an exercise is never offered
+const AVOID={
+  shoulders:['overhead_press','pike_pushup','wall_hspu','frog_stand','planche_lean','dip','close_dip','bench_dip','dip_leg_raise','assisted_dip','archer_pushup','deficit_pushup','wide_pushup','kb_press','kb_swing','band_ohp','seated_db_press','db_shoulder_press','machine_shoulder_press','db_front_raise','db_lateral_raise','cable_lateral_raise','archer_pullup','negative_pullup'],
+  lower_back:['deadlift','rack_pull','squat','front_squat','barbell_row','db_bent_row','overhead_press','db_rdl','kb_swing','hyperextension','superman_hold','db_russian_twist','db_side_bend','db_sit_up'],
+  knees:['squat','front_squat','smith_squat','air_squat','goblet_squat','db_goblet_squat','band_squat','db_lunge','reverse_lunge','bulgarian_split_squat','pistol_squat','step_up','leg_press','leg_extension'],
+  wrists_elbows:['diamond_pushup','finger_pushup','wrist_roll_pushup','archer_pushup','frog_stand','planche_lean','l_sit','wall_hspu','dip','close_dip','bench_dip','assisted_dip','shoulder_tap','sphinx_pushup','db_skullcrusher','db_wrist_curl','db_reverse_wrist_curl','bb_wrist_curl','pinch_hold','preacher_db_curl','preacher_bb_curl','rope_pushdown','bar_pushdown']};
+LIB.forEach(x=>{x.avoidIf=Object.keys(AVOID).filter(k=>AVOID[k].includes(x.n))});
+const INJURIES=Object.keys(AVOID),INJ_MUS={shoulders:'shoulders',knees:'legs',lower_back:'back',wrists_elbows:'arms'},LEVELS=['beginner','mid','adv'],HARD=['pike_pushup','frog_stand','archer_pushup','wall_hspu'];
+let LANG='ru',WHO={};
 const CYR=/\p{Script=Cyrillic}/u;
 const D=()=>I18N[LANG];
 const t=(key,vars)=>{let s=D()[key]??I18N.ru[key]??key;return vars?s.replace(/\{(\w+)\}/g,(m,k)=>vars[k]??m):s};
@@ -1240,13 +1395,24 @@ const withProf=s=>{const m=s.inventoryMode;if(s.homeInventory&&s.gymInventory&&(
   const home=s.homeInventory||{...cur,...Object.fromEntries(GYMLIST.map(k=>[k,false])),bench:gym?false:cur.bench};
   const full={...cur,...Object.fromEntries(GYMON.map(k=>[k,true])),...Object.fromEntries(CARDIO.map(k=>[k,true]))};
   return {...s,inventoryMode:md,homeInventory:home,gymInventory:s.gymInventory||(gym?cur:full)}};
-const cardioWU=inv=>{const n=CARDIO.filter(k=>inv[k]).map(k=>D().eq[k].toLowerCase());return n.length?[[t('cardioName'),t('cardioText',{list:n.join(', ')})]]:[]};
+const WU_AVOID={push:{2:['shoulders']},pull:{2:['shoulders','wrists_elbows']},legs:{0:['knees'],1:['knees']},warmup:{2:['knees']}},CARDIO_AVOID={treadmill:'knees',rower:'lower_back'};
+const cardioWU=(inv,inj=[])=>{const n=CARDIO.filter(k=>inv[k]&&!inj.includes(CARDIO_AVOID[k])).map(k=>D().eq[k].toLowerCase());return n.length?[[t('cardioName'),t('cardioText',{list:n.join(', ')})]]:[]};
 const eqName=e=>e.startsWith('c:')?e.slice(2):D().eq[e]||e;
 const CH={legs:['air_squat','bulgarian_split_squat','pistol_squat'],chest:['pushup','deficit_pushup','archer_pushup','finger_pushup'],back:['pullup','negative_pullup','archer_pullup'],shoulders:['pike_pushup','wall_hspu','frog_stand','planche_lean'],core:['crunch','reverse_crunch','hanging_leg_raise','l_sit']};
 const MUS=['chest','back','legs','shoulders','arms','core'];
 const custEx=inv=>inv.custom.filter(c=>c.on).flatMap(c=>(c.muscle==='all'?MUS:[c.muscle]).map(m=>({n:'cu|'+m+'|'+c.name,e:'c:'+c.name,w:0,s:3,r:10,st:m==='legs'||m==='core'?'end':'str',m})));
 const FLN={bench_press:'floor_press',db_bench_press:'db_floor_press'};
-const poolOf=inv=>{const p=LIB.filter(x=>inv[x.e]&&!x.adv&&(x.q||[]).every(k=>inv[k])).concat(custEx(inv)).map(x=>inv.bench||!FLN[x.n]?x:{...x,n:FLN[x.n]});return p.length?p:LIB.filter(x=>x.e==='bodyweight'&&!x.adv)};
+const libOf=n=>LIB.find(x=>x.n===n||FLN[x.n]===n);
+// may this player do the exercise: no load on a sore area, nothing hard for a beginner
+const allowed=(n,m,S)=>{const x=libOf(n),inj=S.injuries||[];
+  if(!x)return !(String(n).startsWith('cu|')&&inj.some(i=>INJ_MUS[i]===m));
+  return !inj.some(i=>x.avoidIf.includes(i))&&!(S.fitness==='beginner'&&(x.adv||HARD.includes(x.n)))};
+const poolOf=(inv,S={})=>{const ok=x=>allowed(x.n,x.m,S),p=LIB.filter(x=>inv[x.e]&&!x.adv&&(x.q||[]).every(k=>inv[k])).concat(custEx(inv)).map(x=>inv.bench||!FLN[x.n]?x:{...x,n:FLN[x.n]}).filter(ok);return p.length?p:LIB.filter(x=>x.e==='bodyweight'&&!x.adv&&ok(x))};
+// neighbours of the same function, used when a muscle group has nothing left
+const NEAR={chest:['shoulders','arms'],shoulders:['chest','arms'],arms:['shoulders','chest'],back:['arms'],legs:['core'],core:['legs']};
+function getExerciseAlternatives(e,S,q){if(e.n==='mobility')return [];
+  const used=q.ex.map(x=>x.n),ban=S.lastStrDay===S.day-1?S.lastMuscles:[],pool=poolOf(S.inv,S).filter(x=>!used.includes(x.n)),same=pool.filter(x=>x.m===e.m);
+  return same.length?same:pool.filter(x=>(NEAR[e.m]||[]).includes(x.m)&&!ban.includes(x.m))}
 const activeEq=inv=>EQS.filter(k=>inv[k]).map(k=>({key:k,name:D().eq[k]})).concat(inv.custom.filter(c=>c.on).map(c=>({key:c.name,name:c.name,custom:true,group:c.muscle})));
 const eqOf=(inv,s)=>{s=String(s||'');if(EQS.includes(s))return inv[s]&&!CARDIO.includes(s)?s:null;const c=inv.custom.find(c=>c.on&&c.name.toLowerCase()===s.toLowerCase());return c?'c:'+c.name:null};
 const PL=[0.5,1.25,2.5,5,10,15,20];
@@ -1278,20 +1444,23 @@ function platesFor(e,inv){
   return t(bb?(e.e==='smith'?'pl_smith':'pl_side'):'pl_db')+(o?o.map(([d,k])=>t('pl_item',{d,k})).join(', '):'—');
 }
 const bmiCat=b=>t(b<18.5?'b_under':b<25?'b_norm':b<30?'b_over':'b_obese');
-function anthro(v){
+function anthro(v,who=WHO){
   const n=k=>{const x=parseFloat(String(v&&v[k]).replace(',','.'));return x>0?x:NaN},F=Number.isFinite;
   const h=n('h'),w=n('w'),tl=n('t'),nk=n('n');
   const bmi=F(h)&&F(w)?w/((h/100)**2):NaN,wr=F(tl)&&F(h)?tl/h:NaN;
+  const fem=who.sex==='f',hip=n('hp'),sh=fem?8:0;
   let bf=F(tl)&&F(nk)&&F(h)&&tl>nk?495/(1.0324-0.19077*Math.log10(tl-nk)+0.15456*Math.log10(h))-450:NaN;
+  // women: US Navy with hips; without hips the mean of the Deurenberg (BMI) and Lean (waist) estimates, both use age
+  if(fem){const age=who.age||30;bf=F(hip)&&F(tl)&&F(nk)&&F(h)&&tl+hip>nk?495/(1.29579-0.35004*Math.log10(tl+hip-nk)+0.221*Math.log10(h))-450:F(bmi)&&F(tl)?(1.2*bmi+0.23*age-5.4+0.439*tl+0.221*age-9.4)/2:NaN}
   if(F(bf))bf=Math.min(60,Math.max(2,bf));
   const fat=F(bf)&&F(w)?w*bf/100:NaN,lbm=F(fat)?w-fat:NaN;
   const bs=!F(bmi)?'—':bmiCat(bmi);
-  const rk=!F(bf)?'—':t(bf<6?'rk_crit':bf<14?'rk_ath':bf<18?'rk_combat':bf<25?'rk_std':'rk_over');
+  const rk=!F(bf)?'—':t(bf<6+sh?'rk_crit':bf<14+sh?'rk_ath':bf<18+sh?'rk_combat':bf<25+sh?'rk_std':'rk_over');
   let st='—',vd=t('an_empty');
   if(F(bmi)&&F(bf)&&F(wr)){
-    if(bmi>=25&&bf<=20&&wr<0.5){st=t('an_heavy');vd=t('an_heavyD',{lbm:lbm.toFixed(1)})}
-    else if(bmi>=25&&(bf>24||wr>=0.5)){st=t('an_load');vd=t('an_loadD',{fat:fat.toFixed(1),tw:Math.round(lbm/(1-0.155))})}
-    else if(bmi>=18.5&&bmi<25&&bf>22){st=t('an_skinny');vd=t('an_skinnyD')}
+    if(bmi>=25&&bf<=20+sh&&wr<0.5){st=t('an_heavy');vd=t('an_heavyD',{lbm:lbm.toFixed(1)})}
+    else if(bmi>=25&&(bf>24+sh||wr>=0.5)){st=t('an_load');vd=t('an_loadD',{fat:fat.toFixed(1),tw:Math.round(lbm/(1-0.155-sh/100))})}
+    else if(bmi>=18.5&&bmi<25&&bf>22+sh){st=t('an_skinny');vd=t('an_skinnyD')}
     else{st=t('an_ok');vd=t('an_okD',{bmi:bmi.toFixed(1),bf:bf.toFixed(1),wr:wr.toFixed(2)})}
   }else if(F(bmi))vd=t('an_partial');
   return {bmi,bf,fat,lbm,wr,bs,rk,st,vd,ctx:{bmi:F(bmi)?+bmi.toFixed(1):null,body_fat_percent:F(bf)?+bf.toFixed(1):null,lbm_kg:F(lbm)?+lbm.toFixed(1):null,whtr:F(wr)?+wr.toFixed(2):null,status:st,verdict:vd}};
@@ -1318,14 +1487,14 @@ const WkBox=({w})=>{const F=Number.isFinite,fm=x=>F(x)?+x.toFixed(1):'—';
   return html`<div class='pn pv p-3 mb-4 text-xs'><div class='font-bold text-violet-200 mb-1'>${t('sys')}${t('wk_title')}</div><div class='text-[10px] text-slate-500 mb-2'>${w.from} → ${w.to}</div>
   ${w.rows.map(r=>{const g=!F(r.d)||r.d===0?'text-slate-400':r.d*r.g>0?'text-emerald-300':'text-rose-300';return html`<div key=${r.k} class='flex justify-between mb-1'><span>${r.l}</span><span>${fm(r.a)} → ${fm(r.b)} ${r.u} <b class=${g}>${F(r.d)?(r.d>0?'+':r.d<0?'−':'±')+Math.abs(r.d):'—'}</b></span></div>`})}
   <div class='mt-2 text-slate-200'>${t('wk_verdict')} <b class='text-cyan-200'>${w.v}</b></div></div>`};
-function evalEx(e,inv){const d=e.done,P=e.s*e.r,ratio=d==null?0:d/P,pc=Math.round(ratio*100);let w=e.w,r=e.r,m,swp,sw=false;
+function evalEx(e,inv,S){const adv=S?.fitness==='adv';const d=e.done,P=e.s*e.r,ratio=d==null?0:d/P,pc=Math.round(ratio*100);let w=e.w,r=e.r,m,swp,sw=false;
   if(d==null)m={k:'ev_skip'};
   else if(ratio>=1){
-    if(isBW(e.e)){if(isTimedExercise(e)){r=Math.min(120,e.r+5);m={k:'ev_sec'}}else{r=e.r+1;m={k:'ev_rep'}}}
+    if(isBW(e.e)){if(isTimedExercise(e)){r=Math.min(120,e.r+(adv?10:5));m={k:adv?'ev_sec10':'ev_sec'}}else{r=e.r+(adv?2:1);m={k:adv?'ev_rep2':'ev_rep'}}}
     else{const nw=stepW(e,inv,1);
       if(nw>w){m={k:'ev_weight',v:{d:fmt(nw-w)}};w=nw}
       else{const ch=CH[e.m],nx=ch&&ch[Math.max(ch.indexOf(e.n),0)+1];
-        if(nx){swp=nx;sw=true;m={k:'ev_swap',v:{x:nx}}}
+        if(nx&&(!S||allowed(nx,e.m,S))){swp=nx;sw=true;m={k:'ev_swap',v:{x:nx}}}
         else m={k:'ev_cap'}}}}
   else if(ratio>=0.8)m={k:'ev_hold',v:{d,p:P,pc}};
   else if(isBW(e.e)){r=isTimedExercise(e)?Math.max(5,Math.round(d/e.s)):Math.max(3,Math.round(d/e.s)+1);m={k:isTimedExercise(e)?'ev_lowSec':'ev_lowRep',v:{d,p:P,r}}}
@@ -1392,7 +1561,7 @@ function nutri(S,tn){const m=S.meas[S.meas.length-1],a=anthro(m),F=Number.isFini
   L.push(t('nu_protein',{a:p1,b:p2,base:base.toFixed(0)}));
   const tdee=Math.round((370+21.6*base)*1.55/10)*10,tg=Math.round(tdee*(1+g[1])/10)*10;
   L.push(t('nu_cal',{tg,tdee,goal:t('g_'+gk),how:g[1]<0?t('nu_def',{p:Math.round(-g[1]*100)}):g[1]>0?t('nu_sur',{p:Math.round(g[1]*100)}):t('nu_keep')}));
-  if(F(a.bf)){const b=a.bf;L.push(t(b>=25?'nu_bf25':b>=18?'nu_bf18':b>=10?'nu_bf10':'nu_bf0',{b:b.toFixed(1)}))}
+  if(F(a.bf)){const b=a.bf,c=S.sex==='f'?b-8:b;L.push(t(c>=25?'nu_bf25':c>=18?'nu_bf18':c>=10?'nu_bf10':'nu_bf0',{b:b.toFixed(1)}))}
   L.push(NT[tn%NT.length]);return L}
 const RANKS=['E','D','C','B','A','S'];
 const rankIdx=l=>RANKS.indexOf(rankOf(l));
@@ -1414,23 +1583,25 @@ const secOf=x=>isTimedExercise(x)?{unit:'sec'}:{};
 function planned(S,x){let p=S.prog[x.n],es=S.exerciseStats&&S.exerciseStats[x.n];
   // holds are measured in seconds: ignore progress saved in reps
   if(isTimedExercise(x)){if(p&&p.unit!=='sec')p=undefined;if(es&&es.unit!=='sec')es=undefined}let w=p?.w??x.w,r=p?.r??x.r;
+  // a beginner starts at 70% until real progress is saved
+  if(S.fitness==='beginner'&&!p){w*=0.7;if(isBW(x.e))r=Math.max(isTimedExercise(x)?5:3,Math.round(r*0.7))}
   if(es&&es.rpe==='max'){w=Math.min(w,es.w);r=Math.min(r,es.r)}
   else if(es&&es.rpe==='easy'&&w>=es.w&&r>=es.r){if(isBW(x.e))r=Math.max(r,es.r+(isTimedExercise(x)?5:2));else w=Math.max(w,heavier(x.e,es.w,S.inv))}
   return {w,r}}
 const lightOf=(x,S)=>{const p=planned(S,x);return {n:x.n,e:x.e,st:'end',m:x.m,w:clampW({e:x.e,w:p.w*0.35},S.inv),s:2,r:isTimedExercise(x)?Math.max(5,Math.round(p.r*0.6)):isBW(x.e)?Math.max(8,Math.round(p.r*0.6)):15,done:null,light:true,...(isTimedExercise(x)?TIMED:{})}};
-const heavyOf=(x,S)=>{const p=planned(S,x);return {n:x.n,e:x.e,st:x.st,m:x.m,w:clampW({e:x.e,w:p.w},S.inv),s:x.s,r:p.r,done:null,...(isTimedExercise(x)?TIMED:{})}};
+const heavyOf=(x,S)=>{const p=planned(S,x);return {n:x.n,e:x.e,st:x.st,m:x.m,w:clampW({e:x.e,w:p.w},S.inv),s:S.fitness==='beginner'?cl(x.s,2,3):x.s,r:p.r,done:null,...(isTimedExercise(x)?TIMED:{})}};
 const rpeStat=e=>({rpe:e.rpe||null,w:e.w,r:e.r,done:e.done,sets:ssOf(e),ts:Date.now(),...secOf(e)});
-function swapFor(S,q,i){const e=q.ex[i],used=q.ex.map(x=>x.n),seen=e.seen||[];
-  const all=poolOf(S.inv).filter(x=>x.m===e.m&&!used.includes(x.n));if(!all.length)return null;
+function swapFor(S,q,i){const e=q.ex[i],seen=e.seen||[];
+  const all=getExerciseAlternatives(e,S,q);if(!all.length)return null;
   const x=all.find(x=>!seen.includes(x.n))||all[0];
   return {...(e.light?lightOf(x,S):heavyOf(x,S)),id:e.id,seen:[...(all.every(a=>seen.includes(a.n))?[]:seen),e.n]}}
 const examFits=(i,m)=>({squat:i.barbell&&i.rack,bench_press:i.barbell&&i.bench,floor_press:i.barbell&&!i.bench,pullup:i.pullup}[m]??true);
 const keepExam=(S,inv)=>S.exam&&examFits(inv,S.exam.main)?S.exam:null;
 // exam: rep target (bodyweight) or estimated 1RM / body weight
 const EXAM={pushup:{bw:[15,25,35,45,55],share:0.65},pullup:{bw:[4,7,10,14,18],share:1},bench_press:{k:[0.6,0.8,1,1.25,1.5]},floor_press:{k:[0.55,0.75,0.95,1.2,1.4]},squat:{k:[0.8,1.1,1.4,1.7,2]}};
-function makeExam(S){const i=S.inv,c=[i.barbell&&i.rack&&'squat',i.barbell&&(i.bench?'bench_press':'floor_press'),i.pullup&&'pullup','pushup'].filter(Boolean),target=S.rank+1,main=c[(target-1)%c.length];
+function makeExam(S){const i=S.inv,c=[i.barbell&&i.rack&&'squat',i.barbell&&(i.bench?'bench_press':'floor_press'),i.pullup&&'pullup','pushup'].filter(n=>n&&allowed(n,'',S)),target=S.rank+1,main=c[(target-1)%c.length];
   const x=LIB.find(l=>l.n===main)||{n:main,e:'barbell',w:60};
-  return {target,main,e:x.e,w:isBW(x.e)?0:clampW({e:x.e,w:planned(S,x).w},i),warm:['air_squat','pushup','crunch'].filter(n=>n!==main).slice(0,2),ok:{},reps:'',weight:''}}
+  return {target,main,e:x.e,w:isBW(x.e)?0:clampW({e:x.e,w:planned(S,x).w},i),warm:['air_squat','pushup','crunch','glute_bridge','dead_bug','bird_dog'].filter(n=>n!==main&&allowed(n,'',S)).slice(0,2),ok:{},reps:'',weight:''}}
 const bodyOf=S=>{const m=S.meas[S.meas.length-1]||{},a=anthro(m),bw=+m.w||75;return {bw,h:+m.h||175,lbm:Number.isFinite(a.lbm)?a.lbm:bw*0.8}};
 function examNeed(S,x){const c=EXAM[x.main],b=bodyOf(S),f=Math.sqrt(b.h/175),k=x.target-1;return c.bw?Math.ceil(c.bw[k]/f-1e-9):Math.ceil(c.k[k]*b.bw/f)}
 function examScore(S,x,reps,w){const c=EXAM[x.main],b=bodyOf(S),load=c.bw?b.bw*c.share:w,e1=+(load*(1+reps/30)).toFixed(1),coef=+(e1/b.lbm*Math.sqrt(b.h/175)).toFixed(2),need=examNeed(S,x);
@@ -1448,7 +1619,7 @@ function signal(left){if(left>0){beep(660,0.09);buzz(60)}else{beep(988,0.18);bee
 function build(S,type){
   const inv=S.inv,now=Date.now();
   if(type==='rest')return {id:now,type,ex:[]};
-  const pool=poolOf(inv);
+  const pool=poolOf(inv,S);
   const pw=x=>planned(S,x).w;
   if(type==='recovery'){
     const tg=S.lastMuscles.length?S.lastMuscles:['core'];
@@ -1463,10 +1634,11 @@ function build(S,type){
   for(;k<3;k++){sp=SPL[(S.splitIdx+k)%3];if(!sp[1].some(g=>ban.includes(g)))break}
   let c=pool.filter(x=>sp[1].includes(x.m)&&!ban.includes(x.m));
   if(c.length<3)c=c.concat(pool.filter(x=>!c.includes(x)&&!ban.includes(x.m)&&!sp[1].includes(x.m)));
-  if(!c.length)c=LIB.filter(x=>x.e==='bodyweight'&&!x.adv&&!ban.includes(x.m));
+  if(!c.length)c=LIB.filter(x=>x.e==='bodyweight'&&!x.adv&&!ban.includes(x.m)&&allowed(x.n,x.m,S));
   c=gsort(c,S.goal);
-  const lim=x=>S.prog[x.n]?.swap&&S.exerciseStats?.[x.n]?.rpe!=='max'&&stepW({e:x.e,w:pw(x)},inv,1)<=pw(x);
-  const ex=pickEx(c,S.day).map(x=>lim(x)?LIB.find(l=>l.n===S.prog[x.n].swap)||x:x).filter((x,i,a)=>a.indexOf(x)===i).map((x,i)=>({id:now+i,...heavyOf(x,S)}));
+  const lim=x=>S.prog[x.n]?.swap&&allowed(S.prog[x.n].swap,x.m,S)&&S.exerciseStats?.[x.n]?.rpe!=='max'&&stepW({e:x.e,w:pw(x)},inv,1)<=pw(x);
+  const picked=S.fitness==='beginner'?(c.length>4?c.slice(0,3).concat(c[3+S.day%(c.length-3)]):c):pickEx(c,S.day);
+  const ex=picked.map(x=>lim(x)?LIB.find(l=>l.n===S.prog[x.n].swap)||x:x).filter((x,i,a)=>a.indexOf(x)===i).map((x,i)=>({id:now+i,...heavyOf(x,S)}));
   return {id:now,type,split:sp[0],si:(S.splitIdx+k)%3,ex:orderQuest(ex)};
 }
 function init(lang){const s=fresh0();if(lang)s.lang=lang;s.quest=build(s,s.type);return s}
@@ -1475,7 +1647,7 @@ function fresh0(){
     inv:{barbell:false,dumbbells:false,pullup:false,bodyweight:true,bench:false,dips:false,kettlebell:false,bands:false,rack:false,smith:false,preacher:false,hyper:false,lat:false,row:false,cross:false,legpress:false,legext:false,legcurl:false,pecdeck:false,chestm:false,shoulderm:false,rowm:false,gravit:false,calfm:false,treadmill:false,bike:false,elliptical:false,rower:false,custom:[],barWeight:20,dbHandle:2,plates:{},step:2.5,maxWeight:20,dbMax:2},
     prog:{},history:[],apiKey:'',goal:'general',inventoryMode:null,homeInventory:null,gymInventory:null,bg:1,apiKeyVerified:false,wu:null,report:null,meas:[],day:1,yType:'rest',sinceRest:0,lastStrDay:-1,lastMuscles:[],splitIdx:0,mode:'auto',type:'strength',dayDone:false,quest:null,
     streak:0,totalQuests:0,tonnage:0,dayLog:[],mTrain:{},lastMeasTs:Date.now(),lastMeasDay:1,qi:0,
-    aiPending:false,xnames:{},techCache:{},exerciseStats:{},benchmarks:{},rank:0,cls:null,exam:null,rankUp:null,daily:null,water:null,sound:true};
+    aiPending:false,xnames:{},techCache:{},sex:'m',age:null,fitness:'mid',injuries:[],examPostponedUntil:null,exerciseStats:{},benchmarks:{},rank:0,cls:null,exam:null,rankUp:null,daily:null,water:null,sound:true};
 }
 function demo(lang){
   const s={...fresh0(),...init0(),lang,inited:true,streak:2,totalQuests:2,tonnage:11040,dayLog:[{d:1,ton:5440},{d:2,ton:5600}],mTrain:{legs:1,chest:1},lastMeasDay:3,qi:nextQuote()};
@@ -1524,12 +1696,13 @@ function load(){
     const rank=Number.isInteger(s.rank)&&s.rank>=0&&s.rank<6?s.rank:rankIdx(+s.level||1);
     const toSec=e=>{if(!isTimedExercise(e))return e;const x=LIB.find(l=>l.n===e.n&&l.timed),u={...e,...TIMED};
       return x&&!e.fin&&e.done==null&&!e.sets&&e.r<10?{...u,s:x.s,r:e.light?Math.max(5,Math.round(x.r*0.6)):x.r}:u};
-    return withProf({...d,...s,...normQuest({...s.quest,ex:s.quest.ex.map(toSec)},obj(s.xnames)),lang,inv,rank,exerciseStats:obj(s.exerciseStats),benchmarks:obj(s.benchmarks),techCache:obj(s.techCache),sound:s.sound!==false,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
+    return withProf({...d,...s,...normQuest({...s.quest,ex:s.quest.ex.map(toSec)},obj(s.xnames)),lang,inv,rank,exerciseStats:obj(s.exerciseStats),benchmarks:obj(s.benchmarks),techCache:obj(s.techCache),sex:s.sex==='f'?'f':'m',examPostponedUntil:s.examPostponedUntil>0?+s.examPostponedUntil:null,age:s.age>=10&&s.age<=100?Math.floor(s.age):null,fitness:LEVELS.includes(s.fitness)?s.fitness:'mid',injuries:Array.isArray(s.injuries)?INJURIES.filter(k=>s.injuries.includes(k)):[],sound:s.sound!==false,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
   }catch(e){return init()}
 }
 const rankOf=l=>l<5?'E':l<10?'D':l<20?'C':l<30?'B':l<45?'A':'S';
 const fmt=n=>+(+n).toFixed(2);
 
+const athleteOf=S=>({sex:S.sex==='f'?'female':'male',age:S.age,training_level:{beginner:'beginner',mid:'intermediate',adv:'advanced'}[S.fitness],injuries:S.injuries});
 const GEMINI_MODELS=['gemini-2.5-flash','gemini-2.5-flash-lite'],AI_TIMEOUT=35000;
 // thinking is switched off for 2.5 only: other models may reject the field
 const thinkCfg=m=>m.includes('2.5')?{thinkingConfig:{thinkingBudget:0}}:{};
@@ -1660,10 +1833,16 @@ function Daily({S,up,say}){
   return html`<div class='pn mb-4 p-3' id='daily'><button type='button' class='w-full flex justify-between items-center gap-2 text-left' aria-expanded=${open} onClick=${()=>setOpen(!open)}><span class='font-bold text-cyan-300 glow text-sm'>${t('dq_title')}</span><span class='text-xs text-slate-400 shrink-0'>${n}/4 ${open?'▲':'▼'}</span></button>
     ${open&&html`<div class='mt-3'>${items.map(([k,label])=>html`<button type='button' key=${k} data-dq=${k} disabled=${!!done[k]} class='w-full text-left flex gap-3 items-start mb-2' onClick=${()=>mark(k,label)}><span class=${'w-5 h-5 shrink-0 rounded border flex items-center justify-center text-xs '+(done[k]?'border-emerald-400 bg-emerald-500/30 text-emerald-200':'border-slate-500 text-transparent')}>✓</span><span class=${'text-xs '+(done[k]?'text-emerald-200':'text-slate-200')}>${label}</span></button>`)}</div>`}</div>`;
 }
+const EXAM_PAUSE=7*24*60*60*1000;
+const ddmm=ts=>new Date(ts).toLocaleDateString(locale(),{day:'2-digit',month:'2-digit'});
 function Exam({S,up,say}){
-  const x=S.exam;
-  if(!x){if(rankIdx(S.level)<=S.rank)return null;
-    return html`<div class='pn pv p-3 mb-4 text-xs' id='exam-banner'><div class='font-bold text-violet-200 mb-2'>${t('sys')}${t('ex_ready')}</div><button class='btn btnp w-full py-3' data-act='exam-start' onClick=${()=>up({exam:makeExam(S)})}>${t('ex_btn',{a:RANKS[S.rank],b:RANKS[S.rank+1]})}</button></div>`}
+  const x=S.exam,later=S.examPostponedUntil>Date.now(),[,tick]=useState(0);
+  // the reminder comes back by itself once the week is over
+  useEffect(()=>{if(!later)return;const iv=setInterval(()=>tick(n=>n+1),30000);return()=>clearInterval(iv)},[later]);
+  const postpone=()=>{const until=Date.now()+EXAM_PAUSE;up({exam:null,examPostponedUntil:until});say(t('sys')+t('ex_later',{d:ddmm(until)}))};
+  const postBtn=html`<button class='btn w-full mt-2' data-act='exam-postpone' title=${t('ex_7days')} onClick=${postpone}>${t('ex_postpone')} <span class='text-[10px] font-normal text-slate-400'>· ${t('ex_7days')}</span></button>`;
+  if(!x){if(later||rankIdx(S.level)<=S.rank)return null;
+    return html`<div class='pn pv p-3 mb-4 text-xs' id='exam-banner'><div class='font-bold text-violet-200 mb-2'>${t('sys')}${t('ex_ready')}</div><button class='btn btnp w-full py-3' data-act='exam-start' onClick=${()=>up({exam:makeExam(S)})}>${t('ex_btn',{a:RANKS[S.rank],b:RANKS[S.rank+1]})}</button>${postBtn}</div>`}
   const set=p=>up({exam:{...x,...p}}),weighted=!isBW(x.e),need=examNeed(S,x);
   const submit=async()=>{const reps=Math.floor(+x.reps),w=weighted?parseFloat(String(x.weight).replace(',','.')):0;
     if(!x.warm.every(n=>x.ok[n])||!(reps>=1&&reps<=200)||(weighted&&!(w>0&&w<=500))){say(t('sys')+t('ex_bad'));return}
@@ -1673,7 +1852,7 @@ function Exam({S,up,say}){
     const base={benchmarks:{...S.benchmarks,[id]:bench},prog:{...S.prog,[id]:work},exerciseStats:es,exam:null};
     if(!r.pass){up(base);say(t('sys')+t('ex_fail'));return}
     const rank=x.target,key=Date.now(),info={key,rank,id,reps,w,e1:r.e1,coef:r.coef,ai:null};
-    up({...base,rank,rankUp:info,...addXp(S,50)});
+    up({...base,rank,rankUp:info,examPostponedUntil:null,...addXp(S,50)});
     if(S.apiKey.trim()){const lang=LANG,b=bodyOf(S),text=await askSystem(S.apiKey.trim(),(lang==='ru'?I18N.ru.askExam:I18N.en.askExam)+JSON.stringify({exercise:exName(id),reps,weight_kg:w,estimated_1rm_kg:r.e1,coefficient:r.coef,body_weight_kg:b.bw,height_cm:b.h,new_rank:RANKS[rank]}));
       if(text)setTimeout(()=>up(p=>p.rankUp&&p.rankUp.key===key?{rankUp:{...p.rankUp,ai:{lang,text}}}:{}),0)}
   };
@@ -1685,7 +1864,7 @@ function Exam({S,up,say}){
     <div class='font-bold text-cyan-100 text-sm'>${exName(x.main)}${x.w>0?' · '+fmt(x.w)+' '+t('kg'):''}</div>
     <div class='text-slate-400 my-1'>${t('ex_hint')} ${t(weighted?'ex_need_w':'ex_need_bw',{n:need})}</div>
     <div class='grid grid-cols-2 gap-2 mb-2'><label class='text-slate-400'>${t('ex_reps')}<input inputmode='numeric' name='reps' value=${x.reps} onInput=${e=>set({reps:e.target.value})}/></label>${weighted&&html`<label class='text-slate-400'>${t('ex_weight')}<input inputmode='decimal' name='weight' value=${x.weight} onInput=${e=>set({weight:e.target.value})}/></label>`}</div>
-    <div class='flex gap-2'><button class='btn flex-1' onClick=${()=>up({exam:null})}>${t('ex_cancel')}</button><button class='btn btnp flex-1' data-act='exam-done' onClick=${submit}>${t('ex_done')}</button></div></div>`;
+    <div class='flex gap-2'><button class='btn flex-1' onClick=${()=>up({exam:null})}>${t('ex_cancel')}</button><button class='btn btnp flex-1' data-act='exam-done' onClick=${submit}>${t('ex_done')}</button></div>${postBtn}</div>`;
 }
 function RankUp({S,up}){
   const r=S.rankUp;if(!r)return null;
@@ -1709,12 +1888,12 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
     if(!S.apiKey)return fail(t('tech_nokey'));
     if(navigator.onLine===false)return fail(t('tech_offline'));
     setTm({e});
-    try{const d={...await askTech(S.apiKey,{name_ru:I18N.ru.ex[e.n]?.n||e.name||e.n,name_en:I18N.en.ex[e.n]?.n||e.nameEn||e.name||e.n,equipment:eqName(e.e),muscle:e.m,hold_for_time:!!isTimedExercise(e)},lang,ac.signal),n:e.n};
+    try{const d={...await askTech(S.apiKey,{name_ru:I18N.ru.ex[e.n]?.n||e.name||e.n,name_en:I18N.en.ex[e.n]?.n||e.nameEn||e.name||e.n,equipment:eqName(e.e),muscle:e.m,hold_for_time:!!isTimedExercise(e),athlete:athleteOf(S)},lang,ac.signal),n:e.n};
       if(tac.current!==ac)return;
       up(s=>({techCache:{...s.techCache,[e.n]:{...s.techCache?.[e.n],[lang]:d}},quest:{...s.quest,ex:s.quest.ex.map(x=>x.n===e.n?{...x,detailedTech:{...x.detailedTech,[lang]:d}}:x)}}));
       showTech(e.n,{open:true,base:false});setTm({e,closing:true});setTimeout(()=>{if(tac.current===ac)setTm(null)},250)}
     catch(er){fail(er.busy?t('tech_busy'):er.timeout?t('ai_timeout'):er instanceof TypeError?t('tech_offline'):t('tech_err',{e:er.message}))}};
-  const SP=S,QQ=q,wkey=q.type==='recovery'?'warmup':q.type==='strength'?SPL[(((q.si??S.splitIdx)%3)+3)%3][0]:null,wuL=wkey?D().wu[wkey].concat(cardioWU(S.inv)):null,wc=S.wu&&S.wu.d===S.day?S.wu.c:{},wn=wuL?wuL.filter((_,i)=>wc[i]).length:0;
+  const SP=S,QQ=q,wkey=q.type==='recovery'?'warmup':q.type==='strength'?SPL[(((q.si??S.splitIdx)%3)+3)%3][0]:null,wuL=wkey?D().wu[wkey].concat(cardioWU(S.inv,S.injuries)).map(([a,b],i)=>[a,b,i]).filter(x=>!(WU_AVOID[wkey][x[2]]||[]).some(k=>S.injuries.includes(k))):null,wc=S.wu&&S.wu.d===S.day?S.wu.c:{},wn=wuL?wuL.filter(x=>wc[x[2]]).length:0;
   const lastNames=()=>S.lastMuscles.map(mName).join(', ');
   const finish=(S1,q1)=>{const S=S1||SP,q=q1||QQ;
     if(S.dayDone){say(t('sys')+t('say_dayDone'));return}
@@ -1729,7 +1908,7 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
     if(!done){say(t('sys')+t('say_markOne'));return}
     let xp=0,tx=0,sw=false;const prog={...S.prog},stats={...S.stats},rep=[],exerciseStats={...S.exerciseStats};
     q.ex.forEach(e=>{if(e.fin){tx+=e.xpv||0;sw=sw||!!e.sw;rep.push({n:e.n,m:e.rm,ok:e.ok});return}
-      const v=evalEx(e,S.inv);if(e.done!=null){xp+=v.xp;stats[e.st]=fmt(stats[e.st]+v.sg)}tx+=v.xp;sw=sw||v.sw;prog[e.n]={w:v.w,r:v.r,swap:v.swp,...secOf(e)};if(e.done!=null&&!e.light)exerciseStats[e.n]=rpeStat(e);rep.push({n:e.n,m:v.m,ok:v.ok})});
+      const v=evalEx(e,S.inv,S);if(e.done!=null){xp+=v.xp;stats[e.st]=fmt(stats[e.st]+v.sg)}tx+=v.xp;sw=sw||v.sw;prog[e.n]={w:v.w,r:v.r,swap:v.swp,...secOf(e)};if(e.done!=null&&!e.light)exerciseStats[e.n]=rpeStat(e);rep.push({n:e.n,m:v.m,ok:v.ok})});
     let lv=S.level,cx=S.xp+xp;
     while(cx>=lv*100){cx-=lv*100;lv++}
     const history=[...S.history,{date:new Date().toLocaleDateString('ru-RU'),type:'strength',ex:q.ex.map(e=>({n:e.n,w:e.w,r:e.r,s:e.s,done:e.done}))}].slice(-10);
@@ -1744,7 +1923,7 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
   const swap=i=>{const e=q.ex[i],n=swapFor(S,q,i);if(!n){say(t('sys')+t('swap_none'));return}up({quest:{...q,ex:orderQuest(q.ex.map((x,k)=>k===i?n:x))}});say(t('sys')+t('swapped',{a:qName(e),b:qName(n)}))};
   const startRest=(nx,small,set)=>{unlockAudio();const g=GOALS[goalOf(S)];setNow(Date.now());setRest({end:Date.now()+1000*(small?Math.min(60,g[0]):g[0]),qi:nextQuote(),bg:nextBg(),tip:Math.floor(Math.random()*I18N.ru.tips.length),tn:Math.floor(Math.random()*I18N.ru.nt.length),nx:{n:nx.n,m:nx.m,name:nx.name,nameEn:nx.nameEn,w:nx.w,e:nx.e,light:nx.light,r:nx.r,timed:isTimedExercise(nx)},set,k:0,fact:factRef.current=(factRef.current+1)%I18N.ru.waterFacts.length,drank:false})};
   const finishEx=(i,over)=>{const e=over||q.ex[i];if(e.fin||e.done==null||S.dayDone)return;
-    const rec=q.type==='recovery'||e.light,v=rec?evalL(e):evalEx(e,S.inv),a=addXp(S,v.xp),stats={...S.stats},prog={...S.prog};
+    const rec=q.type==='recovery'||e.light,v=rec?evalL(e):evalEx(e,S.inv,S),a=addXp(S,v.xp),stats={...S.stats},prog={...S.prog};
     const exerciseStats={...S.exerciseStats};
     if(rec){stats.end=fmt(stats.end+v.en);exerciseStats[e.n]={...exerciseStats[e.n],lastSets:ssOf(e),lastW:e.w,lastUnit:isTimedExercise(e)?'sec':'reps',lastTs:Date.now()}}else{stats[e.st]=fmt(stats[e.st]+v.sg);prog[e.n]={w:v.w,r:v.r,swap:v.swp,...secOf(e)};exerciseStats[e.n]=rpeStat(e)}
     const q2={...q,ex:q.ex.map((x,k)=>k!==i?x:{...e,fin:true,xpv:v.xp,rm:v.m,ok:!!v.ok,sw:!!v.sw})},left=q2.ex.filter(x=>!x.fin);
@@ -1771,7 +1950,7 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
           <div class="min-w-0"><div class="font-bold text-cyan-100">${qName(e)}</div>
           <div class="text-xs text-slate-400 mt-1">${e.m?mName(e.m)+' · ':''}${eqName(e.e)} · ${wLabel(e.w,e.e,e.n)} · ${e.s} × ${e.r}${isTimedExercise(e)?' '+t('sec_short'):''}</div></div>
           <div class=${'text-lg font-bold '+(pct>=100?'text-emerald-300':pct>0?'text-violet-300':'text-slate-500')}>${pct}%</div></div>
-        <div class="flex items-center gap-2 mt-3"><button class="btn btng flex-1 text-xs" data-act="all" disabled=${e.fin||S.dayDone} onClick=${sp(()=>allSets(i,e.r))}>${t('allFull')}</button>${!e.fin&&!S.dayDone&&html`<button class="btn text-xs" data-act="swap" onClick=${sp(()=>swap(i))}>${t('swap')}</button>`}<span class="text-cyan-300 text-lg" style=${{display:'inline-block',transform:op?'rotate(180deg)':'none',transition:'.2s'}}>▼</span></div></div>
+        <div class="flex items-center gap-2 mt-3"><button class="btn btng flex-1 text-xs" data-act="all" disabled=${e.fin||S.dayDone} onClick=${sp(()=>allSets(i,e.r))}>${t('allFull')}</button>${!e.fin&&!S.dayDone&&getExerciseAlternatives(e,S,q).length>0&&html`<button class="btn text-xs" data-act="swap" onClick=${sp(()=>swap(i))}>${t('swap')}</button>`}<span class="text-cyan-300 text-lg" style=${{display:'inline-block',transform:op?'rotate(180deg)':'none',transition:'.2s'}}>▼</span></div></div>
       ${op&&html`<div class="px-3 pb-3 border-t border-slate-700/60 text-xs">
         <div class="text-violet-200 font-bold mt-3 mb-1">${t('h_plates')}</div>
         <div class="text-slate-300">${pl||(isBW(e.e)?t('noPlates',{eq:en}):t('noPlatesW',{eq:en,w:e.w>0?fmt(e.w)+' '+t('kg'):t('noLoad')}))}</div>
@@ -1829,7 +2008,7 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
       ${S.report.qi!=null&&html`<div class='mt-3'><${Sensei} i=${S.report.qi}/></div>`}</div>`}
     ${wuL&&html`<div class="pn mb-4 p-3"><div class="flex justify-between items-center mb-2"><div class="font-bold tracking-widest text-cyan-300 glow text-sm">${t('warmTitle')}${wkey==='warmup'?t('warmLight'):t('sp_'+wkey)}</div><div class="text-xs text-slate-400">${wn}/${wuL.length}</div></div>
       ${wkey==='warmup'&&S.lastMuscles.length?html`<div class="text-[11px] text-slate-400 mb-2">${t('warmAccent',{l:lastNames()})}</div>`:''}
-      ${wuL.map(([a,b],i)=>html`<button key=${i} class="w-full text-left flex gap-3 items-start mb-2" onClick=${()=>up({wu:{d:S.day,c:{...wc,[i]:!wc[i]}}})}><span class=${'w-5 h-5 shrink-0 rounded border flex items-center justify-center text-xs '+(wc[i]?'border-emerald-400 bg-emerald-500/30 text-emerald-200':'border-slate-500 text-transparent')}>✓</span><span><span class=${'text-xs font-bold '+(wc[i]?'text-emerald-200':'text-cyan-100')}>${a}</span><span class="block text-[11px] text-slate-400">${b}</span></span></button>`)}</div>`}
+      ${wuL.map(([a,b,i])=>html`<button key=${i} data-wu=${i} class="w-full text-left flex gap-3 items-start mb-2" onClick=${()=>up({wu:{d:S.day,c:{...wc,[i]:!wc[i]}}})}><span class=${'w-5 h-5 shrink-0 rounded border flex items-center justify-center text-xs '+(wc[i]?'border-emerald-400 bg-emerald-500/30 text-emerald-200':'border-slate-500 text-transparent')}>✓</span><span><span class=${'text-xs font-bold '+(wc[i]?'text-emerald-200':'text-cyan-100')}>${a}</span><span class="block text-[11px] text-slate-400">${b}</span></span></button>`)}</div>`}
     <div class="flex justify-between items-center mb-3 gap-2"><div class="font-bold tracking-widest text-cyan-300 glow">${q.type==='recovery'?t('q_warm'):q.type==='rest'?t('q_rest'):t('q_str')+(q.split?t('sp_'+q.split):'')}<span class="ml-2 align-middle text-[10px] font-normal tracking-normal px-2 py-0.5 rounded-full border border-violet-400/60 text-violet-200">${t(q.split==='ai'?'badgeAI':'badgeLocal')}</span></div><div class="text-xs text-slate-400 shrink-0">${t('marked',{a:done,b:q.ex.length})}</div></div>
     ${q.type==='strength'&&S.lastStrDay===S.day-1&&html`<div class='text-[11px] text-slate-400 mb-3'>${t('yesterday',{l:lastNames()})}</div>`}
     ${q.type==='recovery'&&html`<div class='text-[11px] text-slate-400 mb-3'>${t('recoveryGoal',{l:lastNames()})}</div>`}
@@ -1842,12 +2021,19 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
 
 function Scanner({S,up,say}){
   const [wk,setWk]=useState(null),last=S.meas[S.meas.length-1],prev=S.meas[S.meas.length-2],first=S.meas[0];
-  const [f,setF]=useState(()=>Object.fromEntries(MF.map(k=>[k,String(last[k]??'')])));
+  const [f,setF]=useState(()=>Object.fromEntries([...MF,'hp'].map(k=>[k,String(last[k]??'')])));
+  const [ageTxt,setAgeTxt]=useState(S.age?String(S.age):'');
+  // a new profile makes cached technique stale; level and injuries also rebuild an untouched quest
+  const setProf=p=>{const q=S.quest,rebuild='fitness' in p||'injuries' in p,fresh=rebuild&&q&&q.type!=='rest'&&!S.dayDone&&q.ex.every(e=>e.done==null&&!e.fin);
+    up({...p,techCache:{},...('injuries' in p&&S.exam?{exam:makeExam({...S,...p})}:{}),quest:fresh?build({...S,...p},S.type):{...q,ex:q.ex.map(({detailedTech,...e})=>e)},...(fresh?{aiPending:true}:{})});if(rebuild)say(t('sys')+t(fresh?'pf_rebuilt':'sc_later'))};
+  const setAge=v=>{const s=v.replace(/\D/g,'').slice(0,3),a=+s>=10&&+s<=100?+s:null;setAgeTxt(s);if(a!==S.age)setProf({age:a})};
+  const chip=(on,label,attr,fn)=>html`<button key=${attr[1]} type="button" ...${{[attr[0]]:attr[1]}} aria-pressed=${on} class=${'btn !px-1 text-xs '+(on?'btnp':'')} onClick=${fn}>${label}</button>`;
   const bmi=m=>m.w/Math.pow(m.h/100,2);
   const good={w:-1,t:-1,c:1,b:1,th:1,h:0};
   const save=()=>{
     const m={d:new Date().toLocaleDateString('ru-RU')};
     for(const k of MF){const v=parseFloat(String(f[k]).replace(',','.'));if(!(v>0)){say(t('sys')+t('sc_bad'));return}m[k]=v}
+    const hp=parseFloat(String(f.hp).replace(',','.'));if(S.sex==='f'&&hp>0)m.hp=hp;
     if(last)setWk([last,m]);up({meas:[...S.meas,m],lastMeasTs:Date.now(),lastMeasDay:S.day});say(t('sys')+t('sc_saved'));
   };
   const setGoal=k=>{const q=S.quest,fresh=q&&q.type!=='rest'&&!S.dayDone&&q.ex.every(e=>e.done==null&&!e.fin);up(fresh?{goal:k,aiPending:true,quest:build({...S,goal:k},S.type)}:{goal:k});say(t('sys')+t('sc_goal',{g:t('g_'+k)})+t(fresh?'sc_rebuilt':'sc_later'))};
@@ -1858,13 +2044,19 @@ function Scanner({S,up,say}){
   return html`<div>
     <div class="font-bold tracking-widest text-cyan-300 glow mb-3">${t('sc_title')}</div>
     <div class="pn pv p-3 mb-4"><div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-2">${t('sc_goalHead')}</div><div class="grid grid-cols-2 gap-2">${Object.keys(GOALS).map(k=>html`<button key=${k} data-goal=${k} class=${'btn text-xs '+(goalOf(S)===k?'btnp':'')} onClick=${()=>setGoal(k)}>${t('g_'+k)}</button>`)}</div><div class="text-[11px] text-slate-400 mt-2">${t('sc_goalNote',{d:t('gd_'+goalOf(S))})}</div></div>
+    <div class="pn pv p-3 mb-4" id="profile"><div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-2">${t('pf_title')}</div>
+      <div class="grid grid-cols-2 gap-3 mb-3"><div><div class="text-xs text-slate-400 mb-1">${t('pf_sex')}</div><div class="grid grid-cols-2 gap-1">${['m','f'].map(k=>chip(S.sex===k,t('pf_'+k),['data-sex',k],()=>setProf({sex:k})))}</div></div>
+        <label class="text-xs text-slate-400">${t('pf_age')}<input inputmode="numeric" data-age value=${ageTxt} onInput=${e=>setAge(e.target.value)}/></label></div>
+      <div class="text-xs text-slate-400 mb-1">${t('pf_level')}</div><div class="grid grid-cols-3 gap-1">${LEVELS.map(k=>chip(S.fitness===k,t('pf_'+k),['data-fit',k],()=>setProf({fitness:k})))}</div><div class="text-[11px] text-slate-500 mt-1 mb-3">${t('pf_note_'+S.fitness)}</div>
+      <div class="text-xs text-slate-400 mb-1">${t('pf_inj')}</div><div class="grid grid-cols-2 gap-1">${INJURIES.map(k=>chip(S.injuries.includes(k),t('inj_'+k),['data-injury',k],()=>setProf({injuries:S.injuries.includes(k)?S.injuries.filter(x=>x!==k):[...S.injuries,k]})))}</div></div>
     ${wk&&html`<${WkBox} w=${weekly(wk[0],wk[1])}/>`}
     <details class='pn p-3 mb-4 text-xs'><summary class='cursor-pointer text-cyan-200 font-bold'>${t('sc_how')}</summary><div class='mt-2 space-y-2 text-slate-300'>${MF.slice(1).map(k=>html`<div key=${k}><span class='text-violet-200'>${t('mf_'+k)}:</span> ${t('mfh_'+k)}</div>`)}</div></details>
     <div class="pn p-4 mb-4 flex items-center justify-between">
       <div><div class="text-xs text-slate-400">${t('bmi')}</div><div class="text-3xl font-black glow">${b.toFixed(1)}</div></div>
       <div class="text-right"><div class="text-sm text-violet-200">${bmiCat(b)}</div><div class="text-xs text-slate-400">${t('vsPrev')}${prev?dl('w',prev,last):'—'} ${t('kg')}</div></div></div>
     <div class="pn pv p-4 mb-4"><div class="text-xs text-violet-200 mb-3">${t('sc_new')}</div>
-      <div class="grid grid-cols-2 gap-3">${MF.map(k=>html`<label key=${k} class="text-xs text-slate-400">${t('mf_'+k)}, ${unit(k)}<input inputmode="decimal" value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/>${k==='n'&&html`<span class="text-[10px] text-slate-500 block mt-1">${t('mfh_n')}</span>`}</label>`)}</div>
+      <div class="grid grid-cols-2 gap-3">${MF.map(k=>html`<label key=${k} class="text-xs text-slate-400">${t('mf_'+k)}, ${unit(k)}<input inputmode="decimal" value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/>${k==='n'&&html`<span class="text-[10px] text-slate-500 block mt-1">${t('mfh_n')}</span>`}</label>`)}
+        ${S.sex==='f'&&html`<label class="text-xs text-slate-400">${t('mf_hp')}, ${unit('hp')}<input inputmode="decimal" data-hips value=${f.hp} onInput=${e=>setF({...f,hp:e.target.value})}/><span class="text-[10px] text-slate-500 block mt-1">${t('mfh_hp')}</span></label>`}</div>
       <button class="btn btnp w-full mt-4" data-act="save-meas" onClick=${save}>${t('sc_save')}</button><${Anthro} v=${f}/></div>
     <div class="pn p-4 mb-4"><div class="text-xs text-cyan-200 mb-3 flex items-center gap-2"><${Ic} n="up" c="w-4 h-4"/>${t('sc_progress')}</div>
       ${body.map(k=>{const d=fmt(last[k]-first[k]),p=Math.min(100,Math.abs(d)/first[k]*100*8);
@@ -1968,12 +2160,14 @@ function Wizard({base,onDone,lang,up}){
     ${err&&html`<div class='text-xs text-rose-300 mt-3'>${t('wz_fill')}</div>`}
     <div class='flex gap-3 mt-5'>${st>0&&html`<button class='btn flex-1' onClick=${()=>setSt(st-1)}>${t('back')}</button>`}<button class='btn btnp flex-1 py-3' data-act="wz-next" onClick=${next}>${t(st<last?'next':'wz_finish')}</button></div></div>`;
 }
-function Stats({S}){
+function Stats({S,up,goQuest}){
+  const later=!S.exam&&rankIdx(S.level)>S.rank&&S.examPostponedUntil>Date.now();
   const R=m=>{const l=S.mTrain[m];if(l==null)return 100;const d=S.day-l;return d<=0?35:d===1?65:100};
   const ws=S.meas.map(m=>m.w),lo=Math.min(...ws),hi=Math.max(...ws),dl=S.dayLog,mx=Math.max(1,...dl.map(x=>x.ton));
   const tile=(l,v)=>html`<div key=${l} class='pn p-3 text-center'><div class='text-[10px] text-slate-400'>${l}</div><div class='text-xl font-bold text-cyan-200'>${v}</div></div>`;
   return html`<div>
     <div class='font-bold tracking-widest text-cyan-300 glow mb-3'>${t('stats_title')}</div>
+    ${later&&html`<div class='pn pv p-3 mb-4 text-xs flex justify-between items-center gap-2' id='exam-later'><div><div class='text-slate-400'>${t('ex_rank',{r:RANKS[S.rank]})}</div><div class='text-violet-200 font-bold'>${t('ex_later',{d:ddmm(S.examPostponedUntil)})}</div></div><button class='btn btnp text-xs shrink-0' data-act='exam-now' onClick=${()=>{up({examPostponedUntil:null,exam:makeExam(S)});goQuest()}}>${t('ex_now')}</button></div>`}
     <div class='grid grid-cols-3 gap-2 mb-4'>${tile(t('streak'),S.streak)}${tile(t('quests'),S.totalQuests)}${tile(t('tonnage'),Math.round(S.tonnage).toLocaleString(locale()))}</div>
     <div class='pn p-4 mb-4'><div class='text-xs text-cyan-200 mb-3'>${t('readiness',{d:S.day})}</div>
       ${MUS.map(m=>{const p=R(m);return html`<div key=${m} class='mb-2'><div class='flex justify-between text-xs'><span>${mName(m)}</span><span class=${p<100?'text-violet-300':'text-emerald-300'}>${t(p<100?'recovering':'readyM')}: ${p}%</span></div><div class='h-1.5 rounded bg-slate-800 mt-1'><div class='h-full rounded' style=${{width:p+'%',background:p<100?'linear-gradient(90deg,#a78bfa,#22d3ee)':'#34d399'}}></div></div></div>`})}</div>
@@ -1995,20 +2189,20 @@ const untouched=q=>q.ex.every(e=>e.done==null&&!e.fin);
 async function aiQuest(S,signal,onStatus){
   const lang=LANG; // language of the prompt, so of tech and nutrition too
   const ban=S.lastStrDay===S.day-1?S.lastMuscles:[],gk=goalOf(S);
-  const res=await gemini(S.apiKey.trim(),{measurements:S.meas.slice(-2),active_equipment:activeEq(S.inv),limits:{step_kg:S.inv.step,max_barbell_kg:S.inv.maxWeight,max_dumbbell_kg:S.inv.dbMax},biometrics:anthro(S.meas[S.meas.length-1]).ctx,training_goal:t('g_'+gk)+': '+t('gd_'+gk),bench:!!S.inv.bench,barbell_weights_kg:getAchievableWeights('barbell',S.inv),dumbbell_weights_kg:getAchievableWeights('dumbbells',S.inv),machine_weights_kg:{stacks_step_5:getAchievableWeights('lat',S.inv),leg_press_and_calf_step_10:getAchievableWeights('legpress',S.inv)},recent_workouts:S.history.slice(-3).map(h=>({...h,ex:h.ex.map(e=>({...e,n:exName(e.n)}))})),working_weights:Object.fromEntries(Object.entries(S.prog).map(([k,v])=>[exName(k),{w:v.w,r:v.r,unit:v.unit||'reps'}])),rpe_history:Object.fromEntries(Object.entries(S.exerciseStats).filter(([,v])=>v.rpe).map(([k,v])=>[exName(k),{rpe:v.rpe,w:v.w,r:v.r,unit:v.unit||'reps'}])),strength_benchmarks:Object.fromEntries(Object.entries(S.benchmarks).map(([k,v])=>[exName(k),v])),player_class:S.cls,day_type:S.type,yesterday_muscles:ban,last_strength_muscles:S.lastMuscles},signal,onStatus);
+  const res=await gemini(S.apiKey.trim(),{athlete:athleteOf(S),measurements:S.meas.slice(-2),active_equipment:activeEq(S.inv),limits:{step_kg:S.inv.step,max_barbell_kg:S.inv.maxWeight,max_dumbbell_kg:S.inv.dbMax},biometrics:anthro(S.meas[S.meas.length-1]).ctx,training_goal:t('g_'+gk)+': '+t('gd_'+gk),bench:!!S.inv.bench,barbell_weights_kg:getAchievableWeights('barbell',S.inv),dumbbell_weights_kg:getAchievableWeights('dumbbells',S.inv),machine_weights_kg:{stacks_step_5:getAchievableWeights('lat',S.inv),leg_press_and_calf_step_10:getAchievableWeights('legpress',S.inv)},recent_workouts:S.history.slice(-3).map(h=>({...h,ex:h.ex.map(e=>({...e,n:exName(e.n)}))})),working_weights:Object.fromEntries(Object.entries(S.prog).map(([k,v])=>[exName(k),{w:v.w,r:v.r,unit:v.unit||'reps'}])),rpe_history:Object.fromEntries(Object.entries(S.exerciseStats).filter(([,v])=>v.rpe).map(([k,v])=>[exName(k),{rpe:v.rpe,w:v.w,r:v.r,unit:v.unit||'reps'}])),strength_benchmarks:Object.fromEntries(Object.entries(S.benchmarks).map(([k,v])=>[exName(k),v])),player_class:S.cls,day_type:S.type,yesterday_muscles:ban,last_strength_muscles:S.lastMuscles},signal,onStatus);
   const now=Date.now(),namesOf=x=>[x.name_ru,x.name_en,x.name].filter(v=>typeof v==='string'&&v.trim());
   const muscle=v=>{const m=String(v||'').toLowerCase();return MUS.find(k=>m===k||m===I18N.ru['m_'+k].toLowerCase()||m===I18N.en['m_'+k].toLowerCase())};
-  const rec=S.type==='recovery',ex=res.ex.map(x=>({...x,equipment:eqOf(S.inv,x.equipment),muscle:muscle(x.muscle)||'core'})).filter(x=>x.equipment&&namesOf(x).length&&namesOf(x).every(n=>nameOk(S.inv,n))&&(rec||!ban.includes(x.muscle))).slice(0,rec?3:5).map((x,i)=>{const all=namesOf(x),ru=all.find(v=>CYR.test(v)),en=all.find(v=>!CYR.test(v)),id=all.map(v=>libIdOf(v,x.equipment)).find(Boolean)||en||ru,lib=LIB.find(l=>l.n===id),
+  const rec=S.type==='recovery',ex=res.ex.map(x=>({...x,equipment:eqOf(S.inv,x.equipment),muscle:muscle(x.muscle)||'core'})).filter(x=>x.equipment&&namesOf(x).length&&namesOf(x).every(n=>nameOk(S.inv,n))&&(rec||!ban.includes(x.muscle))).map(x=>{const all=namesOf(x),ru=all.find(v=>CYR.test(v)),en=all.find(v=>!CYR.test(v)),id=all.map(v=>libIdOf(v,x.equipment)).find(Boolean)||en||ru,lib=LIB.find(l=>l.n===id),
       tech=normIns(x.tech??x.instructions),
       flag=x.isTimed===true||x.isTimed==='true'||String(x.unit).toLowerCase()==='sec',sec=flag||isTimedExercise({n:id,name:ru,nameEn:en});
-    return {id:now+i,n:S.inv.bench?id:FLN[id]||id,e:x.equipment,m:x.muscle,light:rec,st:rec?'end':STN.includes(x.stat)?x.stat:lib?.st||'str',w:clampW({e:x.equipment,w:+x.weight||0},S.inv),
-      s:cl(+x.sets||3,1,6),...(sec?{...TIMED,r:flag?cl(+x.reps||15,5,180):lib?.r||15}:{r:cl(+x.reps||8,3,30)}),...(ru?{name:ru}:{}),...(en?{nameEn:en}:{}),ins:lang==='ru'?tech:null,insEn:lang==='en'?tech:null,done:null}});
+    return {n:S.inv.bench?id:FLN[id]||id,e:x.equipment,m:x.muscle,light:rec,st:rec?'end':STN.includes(x.stat)?x.stat:lib?.st||'str',w:clampW({e:x.equipment,w:+x.weight||0},S.inv),
+      s:S.fitness==='beginner'?cl(+x.sets||3,2,3):cl(+x.sets||3,1,6),...(sec?{...TIMED,r:flag?cl(+x.reps||15,5,180):lib?.r||15}:{r:cl(+x.reps||8,3,30)}),...(ru?{name:ru}:{}),...(en?{nameEn:en}:{}),ins:lang==='ru'?tech:null,insEn:lang==='en'?tech:null,done:null}}).filter(y=>allowed(y.n,y.m,S)).slice(0,rec?3:S.fitness==='beginner'?4:5).map((y,i)=>({id:now+i,...y}));
   if(ex.length<(rec?2:3))throw new Error(t('err_few'));
   return {model:res.model,quest:{id:now,type:S.type,split:'ai',si:S.splitIdx,lang,nutrition:String(res.nutrition||'').trim().slice(0,240),ex:orderQuest(ex)}};
 }
 function App(){
   const [S,setS]=useState(load),[tab,setTab]=useState(0),[toast,setToast]=useState(''),[busy,setBusy]=useState(false),tm=useRef();
-  LANG=S.lang==='en'?'en':'ru';XN=S.xnames||{};
+  LANG=S.lang==='en'?'en':'ru';XN=S.xnames||{};WHO={sex:S.sex,age:S.age};
   useEffect(()=>{setS(s=>({...s,...normQuest(s.quest,s.xnames)}))},[S.lang,S.quest.id]);
   useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},[S]);
   useEffect(()=>{document.documentElement.lang=LANG;document.title=t('appTitle');setToast('');
@@ -2111,7 +2305,7 @@ function App(){
     ${tab===1&&html`<${Scanner} S=${S} up=${up} say=${say}/>`}
     ${tab===2&&html`<${Inventory} S=${S} setInv=${setInv} mode=${withProf(S).inventoryMode} onMode=${setInvMode}/>`}
     ${tab===3&&html`<${Settings} S=${S} up=${up} busy=${busy} genAI=${genAI} verifyKey=${verifyKey} upd=${upd} lc=${lc} checkNow=${runCheck} applyUpdate=${applyUpdate} exportData=${exportData} importData=${importData} reset=${reset} resetAll=${resetAll}/>`}
-    ${tab===4&&html`<${Stats} S=${S}/>`}
+    ${tab===4&&html`<${Stats} S=${S} up=${up} goQuest=${()=>{setTab(0);window.scrollTo(0,0)}}/>`}
     <nav class="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md" style=${{borderTop:'1px solid rgba(56,189,248,.5)',boxShadow:'0 -4px 20px rgba(56,189,248,.15)'}}>
       <div class="max-w-md mx-auto grid grid-cols-5">${T.map(([l,ic],i)=>html`<button key=${l} data-tab=${i} onClick=${()=>setTab(i)} class=${'py-3 flex flex-col items-center gap-1 text-[11px] '+(tab===i?'text-cyan-300 glow':'text-slate-500')}><${Ic} n=${ic}/>${t(l)}</button>`)}</div>
     </nav></div><//>`;
