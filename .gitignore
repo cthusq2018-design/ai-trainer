@@ -29,3 +29,6 @@ TESTER_GUIDE.md
 .env
 .env.*
 .claude/settings.local.json
+
+# Local Reddit post assets
+.reddit-assets/

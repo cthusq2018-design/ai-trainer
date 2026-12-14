@@ -47,7 +47,7 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
-const APP_VERSION="1.4.2",LUC='lastUpdateCheck';
+const APP_VERSION="1.4.3",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
@@ -88,6 +88,12 @@ ai_p2:"Анализ параметров тела, целей и инвента�
 ai_p3:"Формирование силового квеста и рекомендаций по питанию...",
 ai_p4:"Квест готов. Синхронизация интерфейса...",
 ai_cancel:"Отменить (локальный генератор)",
+ai_busy:"Серверы ИИ перегружены, повторная попытка...",
+ai_busy_local:"ИИ временно перегружен ({c}), квест сформирован локально",
+ai_busy_err:"ИИ временно перегружен ({c}). Повторите запрос или создайте квест локально.",
+ai_retry:"Повторить",
+ai_local:"Создать локально",
+ai_made_local:"Квест создан локальным генератором",
 ai_cancelled:"отменено",
 ai_timeout:"превышено время ожидания",
 ai_err:"Не удалось получить квест от ИИ: {e}",
@@ -407,7 +413,7 @@ updating:"Обновление…",
 updateTo:"Обновить до v{v}",
 offlineBuild:"Приложение работает на последнем установленном билде и обновится, как только получит подключение к серверу.",
 modeL:"Режим: ",
-modeAI:"Gemini 2.5 Flash (при ошибке — локальный генератор)",
+modeAI:"Gemini Flash (при ошибке — локальный генератор)",
 modeLocal:"локальный генератор",
 cycle:"День цикла: {d} · Тренировок в истории: {h}",
 autosave:"Весь прогресс (уровень, XP, статы, замеры, инвентарь, день цикла) сохраняется автоматически в памяти браузера.",
@@ -590,6 +596,12 @@ ai_p2:"Analyzing body stats, goals and equipment...",
 ai_p3:"Building the strength quest and nutrition tips...",
 ai_p4:"Quest ready. Syncing the interface...",
 ai_cancel:"Cancel (use local generator)",
+ai_busy:"AI servers busy, retrying...",
+ai_busy_local:"AI is temporarily overloaded ({c}), quest generated locally",
+ai_busy_err:"AI is temporarily overloaded ({c}). Retry or generate the quest locally.",
+ai_retry:"Retry",
+ai_local:"Generate Locally",
+ai_made_local:"Quest generated locally",
 ai_cancelled:"cancelled",
 ai_timeout:"request timed out",
 ai_err:"Could not get the quest from AI: {e}",
@@ -909,7 +921,7 @@ updating:"Updating…",
 updateTo:"Update to v{v}",
 offlineBuild:"The app runs on the last installed build and will update once it can reach the server.",
 modeL:"Mode: ",
-modeAI:"Gemini 2.5 Flash (local generator on error)",
+modeAI:"Gemini Flash (local generator on error)",
 modeLocal:"local generator",
 cycle:"Cycle day: {d} · Workouts in history: {h}",
 autosave:"All progress (level, XP, stats, measurements, equipment, cycle day) is saved automatically in localStorage.",
@@ -1394,7 +1406,7 @@ function examNeed(S,x){const c=EXAM[x.main],b=bodyOf(S),f=Math.sqrt(b.h/175),k=x
 function examScore(S,x,reps,w){const c=EXAM[x.main],b=bodyOf(S),load=c.bw?b.bw*c.share:w,e1=+(load*(1+reps/30)).toFixed(1),coef=+(e1/b.lbm*Math.sqrt(b.h/175)).toFixed(2),need=examNeed(S,x);
   return {e1,coef,need,pass:(c.bw?reps:e1)>=need}}
 async function askSystem(key,text){for(const m of GEMINI_MODELS){try{
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{maxOutputTokens:600,...(m.includes('2.5')?{thinkingConfig:{thinkingBudget:0}}:{})}})});
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{maxOutputTokens:2000,...thinkCfg(m)}})});
   if(!r.ok)continue;const j=await r.json(),out=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();if(out)return out}catch(e){}}return ''}
 // Web Audio sound (offline); AudioContext is unlocked by a user gesture (required on iOS)
 let AC=null;
@@ -1488,17 +1500,19 @@ function load(){
 const rankOf=l=>l<5?'E':l<10?'D':l<20?'C':l<30?'B':l<45?'A':'S';
 const fmt=n=>+(+n).toFixed(2);
 
-const GEMINI_MODELS=['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash'];
+const GEMINI_MODELS=['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-2.5-flash-lite'];
+// 2.5 takes a token budget, 3.x takes a level (the lite models already default to the minimal one)
+const thinkCfg=m=>m.includes('2.5')?{thinkingConfig:{thinkingBudget:0}}:/gemini-3(\.\d+)?-flash(?!-lite)/.test(m)?{thinkingConfig:{thinkingLevel:'low'}}:{};
 function parseEx(txt){txt=String(txt||'').replace(/```(?:json)?/gi,'').trim();const a=txt.indexOf('{'),b=txt.lastIndexOf('}');
   if(a<0||b<a)throw new SyntaxError(t('err_nojson'));txt=txt.slice(a,b+1);
   let o='',q=false,esc=false;
   for(const ch of txt){if(q){if(esc){esc=false;o+=ch}else if(ch==='\\'){esc=true;o+=ch}else if(ch==='"'){q=false;o+=ch}else o+=ch==='\n'||ch==='\r'||ch==='\t'?' ':ch}else{if(ch==='"')q=true;o+=ch}}
   const ex=JSON.parse(o).exercises;if(!Array.isArray(ex))throw new SyntaxError(t('err_noex'));return ex}
-async function gemini(key,ctx,signal){
+async function gemini(key,ctx,signal,onBusy){
   const prompt=D().prompt+JSON.stringify(ctx);
   const B='https://generativelanguage.googleapis.com/v1beta/',GM='geminiModel';
   const call=async m=>{const r=await fetch(B+'models/'+m+':generateContent',
-    {signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:8192,...(m.includes('2.5')?{thinkingConfig:{thinkingBudget:0}}:{})}})});
+    {signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:8192,...thinkCfg(m)}})});
     if(!r.ok){let x='';try{x=(await r.json()).error.message}catch(e){}const er=new Error('HTTP '+r.status+(x?': '+x:''));er.status=r.status;throw er}
     return r.json()};
   const pick=async bad=>{const r=await fetch(B+'models?pageSize=1000',{signal,headers:{'x-goog-api-key':key}});
@@ -1506,20 +1520,23 @@ async function gemini(key,ctx,signal){
     const ver=n=>+((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0),pv=n=>/preview|exp/.test(n)?0:1;
     const c=((await r.json()).models||[]).filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent')).map(x=>String(x.name).replace(/^models\//,'')).filter(n=>/flash/.test(n)&&!/lite|embedding|tts|image/.test(n)&&n!==bad).sort((a,b)=>ver(b)-ver(a)||pv(b)-pv(a));
     if(!c.length)throw new Error(t('err_noflash'));return c[0]};
-  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const sleep=ms=>new Promise((res,rej)=>{const stop=()=>{clearTimeout(h);rej(new DOMException('aborted','AbortError'))},h=setTimeout(()=>{signal?.removeEventListener('abort',stop);res()},ms);signal?.aborted?stop():signal?.addEventListener('abort',stop,{once:true})});
   const attempt=async m=>{const j=await call(m),cd=j.candidates&&j.candidates[0],raw=cd&&cd.content&&cd.content.parts?cd.content.parts.map(p=>p.text||'').join(''):'';
     try{return parseEx(raw)}catch(e){console.error('[Gemini] bad response ('+m+', finishReason='+(cd&&cd.finishReason)+'):',raw);e.parse=true;throw e}};
   const tryModel=async m=>{try{return await attempt(m)}catch(e){if(!e.parse)throw e;return await attempt(m)}};
-  let last=null,seen404=false;
+  let last=null,seen404=false,busy=0;
+  const overloaded=e=>e.status===503||e.status===429;
+  const patient=async m=>{try{return await tryModel(m)}catch(e){if(!overloaded(e))throw e;busy=e.status;onBusy?.(e.status);await sleep(1500);return await tryModel(m)}};
   const run=async ms=>{for(const m of ms){
-    try{return {ex:await tryModel(m),model:m}}
+    try{return {ex:await patient(m),model:m}}
     catch(e){last=e;if(e.status===404)seen404=true;
-      if(e.parse||[404,429,500,503].includes(e.status)){if(!e.parse&&e.status!==404)await sleep(1000);continue}
+      if(overloaded(e)){busy=e.status;continue}
+      if(e.parse||[404,500].includes(e.status)){if(e.status===500)await sleep(1000);continue}
       throw e}}return null};
   let r=await run([...new Set([localStorage.getItem(GM),...GEMINI_MODELS].filter(Boolean))]);
   if(!r&&seen404){const m=await pick('').catch(()=>null);if(m){r=await run([m]);if(r)try{localStorage.setItem(GM,m)}catch(e){}}}
   if(r)return r;
-  throw new Error(t('err_all',{n:GEMINI_MODELS.length,e:last&&last.message||t('err_noans')}));
+  const err=new Error(t('err_all',{n:GEMINI_MODELS.length,e:last&&last.message||t('err_noans')}));err.busy=busy;throw err;
 }
 
 async function checkVersion(){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),4000);
@@ -1856,17 +1873,18 @@ function Stats({S}){
     <div class='pn p-4'><div class='text-xs text-cyan-200 mb-2'>${t('tonChart')}</div>
       ${dl.length?html`<div><svg viewBox='0 0 300 100' class='w-full'>${dl.map((x,i)=>{const w=280/dl.length,h=x.ton/mx*70;return html`<rect key=${x.d} x=${10+i*w+1} y=${85-h} width=${Math.max(2,w-2)} height=${h} fill='#a78bfa' rx='2'/>`})}</svg><div class='flex justify-between text-[10px] text-slate-400'><span>${t('dayS',{d:dl[0].d})}</span><span>${t('dayS',{d:dl[dl.length-1].d})}: ${dl[dl.length-1].ton} ${t('kg')}</span></div></div>`:html`<div class='text-xs text-slate-400'>${t('noQuests')}</div>`}</div></div>`;
 }
-const AIProgress=({ai,onCancel})=>{const p=Math.round(ai.pct),step=p<25?1:p<55?2:p<85?3:4;
+const AIProgress=({ai,onCancel,onRetry,onLocal})=>{const p=Math.round(ai.pct),step=p<25?1:p<55?2:p<85?3:4;
   return html`<div id="ai-progress" role="dialog" aria-modal="true" class=${'fixed inset-0 z-[75] flex items-center justify-center p-4 transition-opacity duration-300 '+(ai.closing?'opacity-0':'opacity-100')} style=${{background:'rgba(2,4,12,.9)'}}><div class="pn pv max-w-md w-full p-4">
     <div class="font-bold tracking-widest text-cyan-300 glow text-sm mb-3">${t('sys')}${t('ai_title')}</div>
     <div class="h-3 rounded-full bg-slate-800 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${p}><div class="h-full" style=${{width:p+'%',transition:'width .4s ease',background:ai.err?'#f43f5e':'linear-gradient(90deg,#22d3ee,#a78bfa)',boxShadow:'0 0 8px #22d3ee'}}></div></div>
-    <div class="flex justify-between gap-3 mt-2 text-xs"><span data-stage=${step} class=${ai.err?'text-rose-300':'text-slate-200'}>${ai.err||t('ai_p'+step)}</span><span class="text-cyan-200 font-bold shrink-0">${p}%</span></div>
-    ${!ai.err&&p<100&&html`<button class="btn w-full mt-4 text-xs" data-act="ai-cancel" onClick=${onCancel}>${t('ai_cancel')}</button>`}</div></div>`};
+    <div class="flex justify-between gap-3 mt-2 text-xs"><span data-stage=${step} class=${ai.err?'text-rose-300':'text-slate-200'}>${ai.err||ai.note||t('ai_p'+step)}</span><span class="text-cyan-200 font-bold shrink-0">${p}%</span></div>
+    ${!ai.err&&p<100&&html`<button class="btn w-full mt-4 text-xs" data-act="ai-cancel" onClick=${onCancel}>${t('ai_cancel')}</button>`}
+    ${ai.busy&&html`<div class="grid grid-cols-2 gap-2 mt-4"><button class="btn btnp text-xs" data-act="ai-retry" onClick=${onRetry}>${t('ai_retry')}</button><button class="btn text-xs" data-act="ai-local" onClick=${onLocal}>${t('ai_local')}</button></div>`}</div></div>`};
 const canAI=s=>navigator.onLine&&!!s.apiKey.trim()&&s.type!=='rest'&&!s.dayDone;
 const untouched=q=>q.ex.every(e=>e.done==null&&!e.fin);
-async function aiQuest(S,signal){
+async function aiQuest(S,signal,onBusy){
   const ban=S.lastStrDay===S.day-1?S.lastMuscles:[],gk=goalOf(S);
-  const res=await gemini(S.apiKey.trim(),{measurements:S.meas.slice(-2),active_equipment:activeEq(S.inv),limits:{step_kg:S.inv.step,max_barbell_kg:S.inv.maxWeight,max_dumbbell_kg:S.inv.dbMax},biometrics:anthro(S.meas[S.meas.length-1]).ctx,training_goal:t('g_'+gk)+': '+t('gd_'+gk),bench:!!S.inv.bench,barbell_weights_kg:getAchievableWeights('barbell',S.inv),dumbbell_weights_kg:getAchievableWeights('dumbbells',S.inv),machine_weights_kg:{stacks_step_5:getAchievableWeights('lat',S.inv),leg_press_and_calf_step_10:getAchievableWeights('legpress',S.inv)},recent_workouts:S.history.slice(-3).map(h=>({...h,ex:h.ex.map(e=>({...e,n:exName(e.n)}))})),working_weights:Object.fromEntries(Object.entries(S.prog).map(([k,v])=>[exName(k),{w:v.w,r:v.r,unit:v.unit||'reps'}])),rpe_history:Object.fromEntries(Object.entries(S.exerciseStats).filter(([,v])=>v.rpe).map(([k,v])=>[exName(k),{rpe:v.rpe,w:v.w,r:v.r,unit:v.unit||'reps'}])),strength_benchmarks:Object.fromEntries(Object.entries(S.benchmarks).map(([k,v])=>[exName(k),v])),player_class:S.cls,day_type:S.type,yesterday_muscles:ban,last_strength_muscles:S.lastMuscles},signal);
+  const res=await gemini(S.apiKey.trim(),{measurements:S.meas.slice(-2),active_equipment:activeEq(S.inv),limits:{step_kg:S.inv.step,max_barbell_kg:S.inv.maxWeight,max_dumbbell_kg:S.inv.dbMax},biometrics:anthro(S.meas[S.meas.length-1]).ctx,training_goal:t('g_'+gk)+': '+t('gd_'+gk),bench:!!S.inv.bench,barbell_weights_kg:getAchievableWeights('barbell',S.inv),dumbbell_weights_kg:getAchievableWeights('dumbbells',S.inv),machine_weights_kg:{stacks_step_5:getAchievableWeights('lat',S.inv),leg_press_and_calf_step_10:getAchievableWeights('legpress',S.inv)},recent_workouts:S.history.slice(-3).map(h=>({...h,ex:h.ex.map(e=>({...e,n:exName(e.n)}))})),working_weights:Object.fromEntries(Object.entries(S.prog).map(([k,v])=>[exName(k),{w:v.w,r:v.r,unit:v.unit||'reps'}])),rpe_history:Object.fromEntries(Object.entries(S.exerciseStats).filter(([,v])=>v.rpe).map(([k,v])=>[exName(k),{rpe:v.rpe,w:v.w,r:v.r,unit:v.unit||'reps'}])),strength_benchmarks:Object.fromEntries(Object.entries(S.benchmarks).map(([k,v])=>[exName(k),v])),player_class:S.cls,day_type:S.type,yesterday_muscles:ban,last_strength_muscles:S.lastMuscles},signal,onBusy);
   const now=Date.now(),namesOf=x=>[x.name_ru,x.name_en,x.name].filter(v=>typeof v==='string'&&v.trim());
   const muscle=v=>{const m=String(v||'').toLowerCase();return MUS.find(k=>m===k||m===I18N.ru['m_'+k].toLowerCase()||m===I18N.en['m_'+k].toLowerCase())};
   const rec=S.type==='recovery',ex=res.ex.map(x=>({...x,equipment:eqOf(S.inv,x.equipment),muscle:muscle(x.muscle)||'core'})).filter(x=>x.equipment&&namesOf(x).length&&namesOf(x).every(n=>nameOk(S.inv,n))&&(rec||!ban.includes(x.muscle))).slice(0,rec?3:5).map((x,i)=>{const all=namesOf(x),ru=all.find(v=>CYR.test(v)),en=all.find(v=>!CYR.test(v)),id=all.map(v=>libIdOf(v,x.equipment)).find(Boolean)||en||ru,lib=LIB.find(l=>l.n===id),
@@ -1931,20 +1949,25 @@ function App(){
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const toQuest=()=>{setTab(0);setTimeout(()=>window.scrollTo({top:0,behavior:'smooth'}),50)};
   // base = state the quest is built for; fallback = put the local quest on error
-  const runAI=async(base,fallback)=>{
-    if(aiRef.current)return;const ac=new AbortController();aiRef.current=ac;let why='';
+  const runAI=async(base,fallback)=>{ // fallback = started by hand in Settings
+    if(aiRef.current)return;const ac=new AbortController();aiRef.current=ac;let why='',busy=0;
     const limit=setTimeout(()=>{why=t('ai_timeout');ac.abort()},45000);setBusy(true);setAi({pct:3});
     const iv=setInterval(()=>setAi(a=>a&&!a.err&&a.pct<84?{...a,pct:Math.min(84,a.pct+(a.pct<55?3:1.5))}:a),150);
-    try{const r=await aiQuest(base,ac.signal);clearInterval(iv);
+    try{const r=await aiQuest(base,ac.signal,code=>{busy=code;setAi(a=>a&&{...a,note:t('ai_busy')})});clearInterval(iv);
       up(s=>({...normQuest(r.quest,s.xnames),report:null,apiKeyVerified:true,aiPending:false}));
       setAi({pct:100});await wait(700);setAi({pct:100,closing:true});await wait(300);setAi(null);toQuest();say(t('sys')+t('ai_ok',{m:r.model}))}
     catch(e){clearInterval(iv);const cancel=!why&&e.name==='AbortError',text=cancel?t('ai_cancelled'):why||e.message;
+      const code=e.busy||(why?busy:0);
+      // overloaded: by hand the player chooses what to do, otherwise the local quest is used quietly
+      if(code&&!cancel&&fallback){up({aiPending:false});setAi(a=>({pct:a?a.pct:50,err:t('ai_busy_err',{c:code}),busy:true}));return}
       up(fallback?{quest:build(base,base.type),aiPending:false}:{aiPending:false});
+      if(code&&!cancel){setAi(null);toQuest();say(t('sys')+t('ai_busy_local',{c:code}));return}
       if(!cancel){setAi(a=>({pct:a?a.pct:50,err:t('ai_err',{e:text})}));await wait(2500)}
       setAi(null);toQuest();say(t('sys')+t('ai_fail',{e:text}))}
     finally{clearTimeout(limit);clearInterval(iv);aiRef.current=null;setBusy(false)}
   };
   const cancelAI=()=>aiRef.current?.abort();
+  const localAI=()=>{setAi(null);up({quest:build(S,S.type),report:null,aiPending:false});toQuest();say(t('sys')+t('ai_made_local'))};
   const genAI=()=>{
     if(S.type==='rest'){say(t('sys')+t('ai_rest'));return}
     if(S.dayDone){say(t('sys')+t('ai_done'));return}
@@ -1974,7 +1997,7 @@ function App(){
   const T=[['tab_quest','target'],['tab_scan','scan'],['tab_inv','pack'],['tab_set','cpu'],['tab_stats','chart']];
   return html`<${React.Fragment}><${Pirate}/><div class="max-w-md mx-auto px-4 pt-4 pb-28">
     ${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}
-    ${ai&&html`<${AIProgress} ai=${ai} onCancel=${cancelAI}/>`}
+    ${ai&&html`<${AIProgress} ai=${ai} onCancel=${cancelAI} onRetry=${genAI} onLocal=${localAI}/>`}
     ${toast&&html`<div class="toast fixed left-0 right-0 z-50 px-4" style=${{top:'calc(env(safe-area-inset-top,0px) + '+(boot?92:8)+'px)'}}><div class="pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-violet-100">${toast}</div></div>`}
     ${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}
     ${tab===0&&html`<${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)}/>`}
