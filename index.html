@@ -47,7 +47,7 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
-const APP_VERSION="1.5.0",LUC='lastUpdateCheck';
+const APP_VERSION="1.6.0",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
@@ -248,7 +248,7 @@ wk_cut:"Эффективная сушка с сохранением боевой
 wk_loss:"Потеря боевой массы: вес уходит за счёт мышц. Добавь белок, снизь дефицит калорий и держи силовую нагрузку.",
 wk_bulk:"Качественный силовой набор",
 wk_bad:"Перекос в балласт (вес растёт быстрее за счёт талии — скорректируй рацион)",
-wk_title:"Анализ недельного прогресса",
+wk_title:"Анализ изменений по замерам",
 wk_verdict:"Вердикт Системы:",
 ev_skip:"Пропущено — нагрузка зафиксирована.",
 ev_rep:"100% выполнено. Цель следующей тренировки: +1 повторение.",
@@ -325,7 +325,79 @@ rest_f3:"ПОЛЕ 3 · ПИТАНИЕ ПОД ТВОИ ПОКАЗАТЕЛИ",
 rank:"РАНГ",
 player:"Игрок — {n}",
 level:"Уровень {n}",
-due:"Прошло 7 дней с последнего сканирования. Требуется обновить вес и замеры лентой.",
+due:"Прошёл месяц с последнего замера. Пора обновить вес и обхваты лентой.",
+sc_cycle:"Обхваты лучше замерять раз в месяц — утром, до еды и тренировки: мышцы растут постепенно, а за неделю лента в основном показывает воду. Недельный прогресс теперь оценивается по рабочим весам, повторам и e1RM. Новый замер можно добавить в любой момент.",
+sc_edit:"Изменить",
+sc_ed_title:"РЕДАКТИРОВАНИЕ ЗАМЕРА",
+sc_ed_date:"Дата замера",
+sc_ed_save:"Сохранить",
+sc_ed_cancel:"Отмена",
+sc_ed_del:"Удалить запись",
+sc_ed_del_ask:"Удалить эту запись безвозвратно?",
+sc_ed_del_yes:"Да, удалить",
+sc_ed_baddate:"Укажи корректную дату (не позже сегодняшней).",
+sc_edited:"Замер изменён. ИМТ и процент жира пересчитаны.",
+sc_deleted:"Запись удалена.",
+sc_bf:"Жир",
+adj_up:"+ Сложнее",
+adj_down:"− Слабее",
+adj_note:"Выполненные подходы не меняются — правка касается только оставшихся.",
+adj_one:"Подход {n} сохранён ({a}). Оставшиеся подходы → {b}",
+adj_many:"Подходы {n} сохранены. Оставшиеся подходы → {b}",
+adj_all:"Все подходы → {b}",
+adj_max:"Тяжелее уже некуда: достигнут предел повторов.",
+adj_min:"Слабее уже некуда: достигнут минимум.",
+adj_tgt:"Цель подхода: {x}",
+adj_var_one:"Подход {n} сохранён ({a}). Оставшиеся подходы переведены на вариант «{v}»: {b}",
+adj_var_many:"Подходы {n} сохранены. Оставшиеся подходы переведены на вариант «{v}»: {b}",
+adj_var_all:"Все подходы переведены на вариант «{v}»: {b}",
+adj_badge:"вариант: {x}",
+wa_mini:"Статистика мини-квестов собирается с версии 1.6.0 (отслежено дней: {d} из 7) — отсутствие старых записей не считается провалом.",
+wa_due:"Пришло время недельного анализа прогресса",
+wa_go:"Анализировать прогресс",
+wa_later:"Позже",
+wa_btn:"Недельный анализ (ИИ)",
+wa_list:"Сохранённые анализы",
+wa_none:"Анализов пока нет.",
+wa_src_ai:"ИИ",
+wa_src_local:"локальный",
+wa_loading:"АНАЛИЗ ПРОГРЕССА ЗА НЕДЕЛЮ...",
+wa_done:"Недельный анализ готов",
+wa_local:"Локальный анализ",
+wa_wins:"Победы",
+wa_stalls:"Застои",
+wa_recs:"Рекомендации",
+wa_nowins:"Явных побед по числам нет.",
+wa_nostalls:"Застоев не обнаружено.",
+wa_norecs:"Рекомендаций нет.",
+wa_nokey:"Нет ключа Gemini: ИИ-анализ недоступен. Можно сделать локальный анализ.",
+wa_busy:"Сервер Gemini перегружен. Повтори позже или сделай локальный анализ.",
+wa_err:"Ошибка ИИ-анализа: {e}",
+lw_h_none:"Тренировок за неделю не было — прогресс не оценить",
+lw_s_none:"За последние 7 дней не завершено ни одной тренировки (неделей ранее: {pn}). Сравнивать нечего.",
+lw_none_stall:"Нет данных за неделю: ни тоннажа, ни рабочих весов.",
+lw_rec_start:"Начни с одной лёгкой тренировки на этой неделе и заверши квест — тогда анализ станет точнее.",
+lw_h_first:"Первая неделя в базе: сравнивать ещё не с чем",
+lw_h_up:"Прогресс идёт: побед больше, чем застоев",
+lw_h_flat:"Прогресс замедлился: застоев больше, чем побед",
+lw_h_mix:"Неделя смешанная: есть и рост, и топтание на месте",
+lw_sum:"За 7 дней: {n} трен., суммарный тоннаж {t} кг. Неделей ранее: {pn} трен., {pt} кг.",
+lw_win_e1:"{x}: расчётный максимум e1RM вырос с {a} до {b} кг (+{d} кг).",
+lw_win_reps:"{x}: лучший подход вырос с {a} до {b} повторов.",
+lw_win_ton:"Тоннаж вырос с {a} до {b} кг (+{p}%).",
+lw_win_wk:"Тренировок стало больше: {a} → {b}.",
+lw_stall_e1:"{x}: e1RM без роста ({a} → {b} кг).",
+lw_down_e1:"{x}: e1RM снизился с {a} до {b} кг ({d} кг).",
+lw_stall_reps:"{x}: лучший подход не вырос ({a} → {b} повторов).",
+lw_down_ton:"Тоннаж упал с {a} до {b} кг (−{p}%).",
+lw_rpe_hard:"{n} из {t} упражнений отмечены как «{h}» — нагрузка на пределе.",
+lw_rec_stall:"В упражнениях без роста держи вес и добавляй по повтору в подходе; при двух неудачах подряд Система сама немного снизит вес.",
+lw_rec_rest:"Много отметок «На пределе»: добавь день отдыха, поспи 7–9 часов и не повышай веса на этой неделе.",
+lw_rec_up:"Большинство упражнений отмечено как лёгкие: можно повышать рабочие веса — Система сделает это сама после следующих подходов.",
+lw_rec_freq:"Тренировок за неделю: {n}. Старайся делать минимум 3 — прогресс держится на регулярности.",
+lw_rec_keep:"Держи текущий план: прогрессия работает, ничего менять не нужно.",
+lw_rec_meas:"Замеры лентой делай раз в месяц (утром, до еды и тренировки), а недельный прогресс смотри по рабочим весам, повторам и e1RM.",
+weekPrompt:"Ты — «Система» из Solo Leveling: сухой, точный тренер-аналитик. Ниже JSON с итогами последних 7 дней и предыдущих 7 дней. Оцени прогресс только по этим числам, ничего не выдумывай. e1RM — расчётный разовый максимум (формула Эпли). Отвечай строго на русском языке, без Markdown, JSON по схеме: headline — вердикт одной строкой; summary — 2–3 предложения; wins — 2–4 пункта с конкретными числами; stalls — пункты, где прогресса нет (может быть пустым); recommendations — 2–3 конкретных совета. Если данных мало, прямо скажи об этом. Если в mini_quests days_tracked меньше 7, статистика мини-квестов собирается недавно (с версии 1.6.0): не считай отсутствие старых записей провалом и упомяни это одной фразой. Данные: ",
 toScanner:"Перейти в «Сканер»",
 day:"ДЕНЬ {n}",
 nextDay:"Следующий день →",
@@ -435,7 +507,16 @@ wipeBtn:"Сбросить всё и пройти инициализацию",
 wz_step:"ИНИЦИАЛИЗАЦИЯ ИГРОКА · ШАГ {a} / {b}",
 wz_hello:"Вас приветствует Система. Обнаружен новый Игрок. Начинаю калибровку параметров...",
 wz_nameHint:"Если оставить пустым — будет «Охотник».",
-wz_fill:"Заполните все замеры положительными числами.",
+wz_fill:"Укажите рост и вес положительными числами.",
+wz_optional:"Рост и вес обязательны. Остальные замеры необязательны: их можно добавить позже в «Сканере». С ними Система точнее считает процент жира.",
+optional:"необязательно",
+sc_why_title:"Зачем нужны замеры",
+sc_why:"Рост и вес дают лишь базовый ИМТ. Полные замеры (талия, шея, грудь, бицепс, бедро) позволяют Системе точнее рассчитать процент жира, пропорции тела, стартовый ранг и стартовые нагрузки. Начать можно прямо сейчас без рулетки и добавить замеры позже.",
+an_est:"Оценка по ИМТ, полу и возрасту: с обхватами она станет точнее.",
+calib_hint:"Идёт калибровка. Честно вводите фактические повторы и вес в каждом подходе и отмечайте сложность в конце (Легко / Как раз / Трудно) — так Система поймёт ваши реальные возможности и точно подберёт следующие квесты.",
+xp_pending:"+{n} XP в ожидании",
+dq_reps:"{x}: {n} повторений за день",
+dq_spread:"В течение всего дня (отдельно от тренировки)",
 back:"Назад",
 next:"Далее",
 wz_finish:"Завершить калибровку",
@@ -529,7 +610,7 @@ quotes:[[0,"Сто отжиманий, сто приседаний, сто ра�
 needn:[["Смит",["smith"]],["Скотт",["preacher"]],["наклонн[а-яё]* скамь|со спинкой",["bench"]],["римск|гиперэкстенз",["hyper"]],["кроссовер",["cross"]],["нижн[а-яё]* блок|горизонтальн[а-яё]* блок",["row"]],["верхн[а-яё]* блок",["lat","cross"]],["жим[а-яё]* ног[а-яё]* в платформ|платформ",["legpress"]],["бабочк|пек-дек",["pecdeck"]],["гравитрон",["gravit"]],["разгибани[а-яё]* ног|сгибани[а-яё]* ног",["legext","legcurl"]],["в рычажн[а-яё]* тренажёр",["rowm"]],["на носки в тренажёр",["calfm"]],["в тренажёре на плеч",["shoulderm"]],["от груди в тренажёр",["chestm"]]],
 musKeys:["основные","вспомогательные"],
 musRe:"основн[^:]*:\\s*([^;]+);?\\s*(?:вспомогат[^:]*:\\s*(.+))?",
-prompt:"Ты — ИИ-тренер «Системы». Составь тренировку на сегодня. Тип дня: «из поля day_type (strength — силовой, recovery — лёгкий прогрев)». Учитывай поле biometrics (ИМТ, BF%, LBM, статус и вывод) при выборе нагрузки. Подбирай типы упражнений и схему подходов под поле training_goal. Если в active_equipment отмечены зальные тренажёры, блоки, скамьи и стойки (rack, smith, preacher, hyper, lat, row, cross, legpress, legext, legcurl, pecdeck, chestm, shoulderm, rowm, gravit, calfm) — активно комбинируй базовые упражнения со свободными весами и работу в тренажёрах и блоках под training_goal (набор массы, сила, жиросжигание) и разнообразь выбор день ото дня. СТРОГО ЗАПРЕЩЕНО предлагать упражнения и оборудование, которых нет в списке active_equipment (скамью, раму, машину Смита, блоки и любые тренажёры, если они не отмечены); не придумывай оборудование. Кардио-тренажёры (treadmill, bike, elliptical, rower) — только для разминки и заминки, НЕ включай их в exercises. Для тренажёров вес бери из machine_weights_kg (для smith — из barbell_weights_kg). Если bench:false — вместо «Жим лёжа» и «Жим гантелей лёжа» используй «Жим штанги лёжа на полу» и «Жим гантелей лёжа на полу». Вес ставь только из списков barbell_weights_kg / dumbbell_weights_kg. В истории done — сумма повторений за все подходы, s — число подходов. Силовой день — 4–5 упражнений; лёгкий прогрев — 2–3 лёгких упражнения (30–40% рабочего веса или свой вес) для вчера уставших мышц. СТРОГО запрещено ставить упражнения на мышечные группы из списка yesterday_muscles: не дублируй вчерашние мышцы. Строго учитывай лимиты веса. ОБЯЗАТЕЛЬНО включай в тренировку снаряды из active_equipment (в том числе добавленные пользователем), подходящие по мышечной группе дня; в поле equipment указывай ключ снаряда или точное название пользовательского снаряда. Разнообразь калистенику и включай упражнения на кисти и предплечья (мышцы от локтя до кисти): продвинутые элементы (стойка «жабка» Frog Stand, L-sit, Planche lean, Dead Hang, вис на полотенце, отжимания на пальцах и на тыльной стороне кисти), а также Wrist Curls и Pinch Hold, если они подходят по инвентарю и мышечной группе дня. Отвечай предельно кратко. Для каждого упражнения: name_ru и name_en — название из 2–4 слов на русском и на английском; tech — техника строго на русском, 1–2 коротких предложения, не длиннее 140 символов: только хват и ключевое движение, без этапов и эссе. nutrition — совет по питанию на сегодня строго на русском, 1–2 предложения, не длиннее 160 символов. Верни ТОЛЬКО JSON по заданной схеме. Вес в кг (для собственного веса 0). Учитывай историю: при полном выполнении добавляй шаг веса, при частичном — снижай или сохраняй. Учитывай rpe_history (easy — можно чуть увеличить нагрузку, ok — по плану, max — не повышай вес и повторения), strength_benchmarks (откалиброванные максимумы) и player_class. ОБЯЗАТЕЛЬНЫЕ ПРАВИЛА: 1) в технике (tech) каждого упражнения явно указывай тип хвата: ладони на себя (обратный), от себя (прямой) или друг к другу (нейтральный). 2) Если в тренировку включена становая тяга (Deadlift), ставь её строго в конец основного силового блока — после всех остальных силовых упражнений, перед прессом и заминкой. 3) Для статических упражнений на удержание (Frog Stand / стойка «жабка», Plank / планка, L-sit, вис) всегда задавай нагрузку в секундах: в reps — число секунд. Для КАЖДОГО упражнения обязательно заполняй булево поле isTimed: isTimed=true для Стойки «жабка» (Frog Stand), планки и любых упражнений на удержание по времени, иначе isTimed=false. ЯЗЫК ОТВЕТА: tech и nutrition — только на русском; name_ru — на русском, name_en — на английском без русских букв. ПРОФИЛЬ ИГРОКА (поле athlete) важнее остальных правил: учитывай sex и age при нагрузке; injuries — больные зоны (shoulders, lower_back, knees, wrists_elbows), СТРОГО не ставь упражнения, которые их нагружают; training_level=beginner — 3–4 упражнения по 2–3 подхода, веса около 70% обычных, без Pike Push-ups, Frog Stand, Archer Push-ups и стоек на руках; advanced — можно прогрессировать быстрее. Данные: ",
+prompt:"Ты — ИИ-тренер «Системы». Составь тренировку на сегодня. Тип дня: «из поля day_type (strength — силовой, recovery — лёгкий прогрев)». Учитывай поле biometrics (ИМТ, BF%, LBM, статус и вывод) при выборе нагрузки. Подбирай типы упражнений и схему подходов под поле training_goal. Если в active_equipment отмечены зальные тренажёры, блоки, скамьи и стойки (rack, smith, preacher, hyper, lat, row, cross, legpress, legext, legcurl, pecdeck, chestm, shoulderm, rowm, gravit, calfm) — активно комбинируй базовые упражнения со свободными весами и работу в тренажёрах и блоках под training_goal (набор массы, сила, жиросжигание) и разнообразь выбор день ото дня. СТРОГО ЗАПРЕЩЕНО предлагать упражнения и оборудование, которых нет в списке active_equipment (скамью, раму, машину Смита, блоки и любые тренажёры, если они не отмечены); не придумывай оборудование. Кардио-тренажёры (treadmill, bike, elliptical, rower) — только для разминки и заминки, НЕ включай их в exercises. Для тренажёров вес бери из machine_weights_kg (для smith — из barbell_weights_kg). Если bench:false — вместо «Жим лёжа» и «Жим гантелей лёжа» используй «Жим штанги лёжа на полу» и «Жим гантелей лёжа на полу». Вес ставь только из списков barbell_weights_kg / dumbbell_weights_kg. В истории done — сумма повторений за все подходы, s — число подходов. Силовой день — 4–5 упражнений; лёгкий прогрев — 2–3 лёгких упражнения (30–40% рабочего веса или свой вес) для вчера уставших мышц. СТРОГО запрещено ставить упражнения на мышечные группы из списка yesterday_muscles: не дублируй вчерашние мышцы. Строго учитывай лимиты веса. ОБЯЗАТЕЛЬНО включай в тренировку снаряды из active_equipment (в том числе добавленные пользователем), подходящие по мышечной группе дня; в поле equipment указывай ключ снаряда или точное название пользовательского снаряда. Разнообразь калистенику и включай упражнения на кисти и предплечья (мышцы от локтя до кисти): продвинутые элементы (стойка «жабка» Frog Stand, L-sit, Planche lean, Dead Hang, вис на полотенце, отжимания на пальцах и на тыльной стороне кисти), а также Wrist Curls и Pinch Hold, если они подходят по инвентарю и мышечной группе дня. Отвечай предельно кратко. Для каждого упражнения: name_ru и name_en — название из 2–4 слов на русском и на английском; tech — техника строго на русском, 1–2 коротких предложения, не длиннее 140 символов: только хват и ключевое движение, без этапов и эссе. nutrition — совет по питанию на сегодня строго на русском, 1–2 предложения, не длиннее 160 символов. Верни ТОЛЬКО JSON по заданной схеме. Вес в кг (для собственного веса 0). Учитывай историю: при полном выполнении добавляй шаг веса, при частичном — снижай или сохраняй. Учитывай rpe_history (easy — можно чуть увеличить нагрузку, ok — по плану, max — не повышай вес и повторения), strength_benchmarks (откалиброванные максимумы) и player_class. ОБЯЗАТЕЛЬНЫЕ ПРАВИЛА: 1) в технике (tech) каждого упражнения явно указывай тип хвата: ладони на себя (обратный), от себя (прямой) или друг к другу (нейтральный). 2) Если в тренировку включена становая тяга (Deadlift), ставь её строго в конец основного силового блока — после всех остальных силовых упражнений, перед прессом и заминкой. 3) Для статических упражнений на удержание (Frog Stand / стойка «жабка», Plank / планка, L-sit, вис) всегда задавай нагрузку в секундах: в reps — число секунд. Для КАЖДОГО упражнения обязательно заполняй булево поле isTimed: isTimed=true для Стойки «жабка» (Frog Stand), планки и любых упражнений на удержание по времени, иначе isTimed=false. ЯЗЫК ОТВЕТА: tech и nutrition — только на русском; name_ru — на русском, name_en — на английском без русских букв. ПРОФИЛЬ ИГРОКА (поле athlete) важнее остальных правил: учитывай sex и age при нагрузке; injuries — больные зоны (shoulders, lower_back, knees, wrists_elbows), СТРОГО не ставь упражнения, которые их нагружают; training_level=beginner — 3–4 упражнения по 2–3 подхода, веса около 70% обычных, без Pike Push-ups, Frog Stand, Archer Push-ups и стоек на руках; advanced — можно прогрессировать быстрее. ВЕСА И БЛИНЫ: поля plates_kg, dumbbell_handle_kg и bar_kg — реальный набор блинов игрока. НЕ ставь одинаковый вес на базовое и изоляционное упражнение: изоляция (подъёмы в стороны, разведения, бицепс, трицепс, предплечья) в разы легче базовых жимов и тяг. Если isolation_caps_kg не null, это потолок веса для изоляции игроку-новичку: когда минимальный собираемый вес выше потолка, ставь пустую рукоятку или гриф с 15–25 повторами либо упражнение со своим весом или резинкой. ОБУЧЕНИЕ: exercise_profile — реальные результаты игрока; calibrating=true значит данных мало, назначай осторожно; при streak_low>=2 и в weak_zones не повышай нагрузку, в strong_zones можно прогрессировать быстрее. Данные: ",
 ex:{
 squat:{"n":"Приседания со штангой","i":["Гриф на задней части трапеций, стопы чуть шире плеч, корпус жёсткий.","Таз назад-вниз до параллели бёдер с полом, затем мощно встань.","Колени идут по линии носков, спина прямая, взгляд вперёд."],"m":"квадрицепсы, ягодичные|задняя поверхность бедра, мышцы кора, разгибатели спины","b":"вдох на спуске, выдох на подъёме; не округляй поясницу, не заваливай колени внутрь, не отрывай пятки."},
 bench_press:{"n":"Жим лёжа","i":["Лопатки сведены, стопы в пол, хват чуть шире плеч.","Опусти гриф к нижней части груди и выжми вверх по лёгкой дуге.","Локти под ~45° к корпусу, таз с лавки не отрывай."],"m":"большие грудные|передние дельты, трицепс, предплечья","b":"вдох при опускании, выдох при жиме; не отбивай гриф от груди, не отрывай таз, не разводи локти на 90°."},
@@ -829,7 +910,7 @@ wk_cut:"Effective cut with lean mass preserved",
 wk_loss:"Losing lean mass: the weight is coming from muscle. Add protein, ease the deficit and keep lifting.",
 wk_bulk:"Quality strength gain",
 wk_bad:"Gaining ballast (the waist is growing — adjust your diet)",
-wk_title:"Weekly progress analysis",
+wk_title:"Measurement change analysis",
 wk_verdict:"System verdict:",
 ev_skip:"Skipped — load kept.",
 ev_rep:"100% done. Next workout target: +1 rep.",
@@ -906,7 +987,79 @@ rest_f3:"PANEL 3 · NUTRITION FOR YOUR STATS",
 rank:"RANK",
 player:"Player — {n}",
 level:"Level {n}",
-due:"7 days since the last scan. Update your weight and tape measurements.",
+due:"A month has passed since your last measurement. Update your weight and tape measurements.",
+sc_cycle:"Tape measurements are best taken once a month, in the morning before food and training: muscle grows gradually and over a single week the tape mostly shows water. Weekly progress is now judged by working weights, reps and e1RM. You can add a new measurement at any time.",
+sc_edit:"Edit",
+sc_ed_title:"EDIT MEASUREMENT",
+sc_ed_date:"Measurement date",
+sc_ed_save:"Save",
+sc_ed_cancel:"Cancel",
+sc_ed_del:"Delete record",
+sc_ed_del_ask:"Delete this record permanently?",
+sc_ed_del_yes:"Yes, delete",
+sc_ed_baddate:"Enter a valid date (not later than today).",
+sc_edited:"Measurement updated. BMI and body fat recalculated.",
+sc_deleted:"Record deleted.",
+sc_bf:"Fat",
+adj_up:"+ Harder",
+adj_down:"− Easier",
+adj_note:"Finished sets stay as they are — only the remaining sets change.",
+adj_one:"Set {n} saved ({a}). Remaining sets → {b}",
+adj_many:"Sets {n} saved. Remaining sets → {b}",
+adj_all:"All sets → {b}",
+adj_max:"Can't go harder: the rep limit is reached.",
+adj_min:"Can't go easier: the minimum is reached.",
+adj_tgt:"Set target: {x}",
+adj_var_one:"Set {n} saved ({a}). Remaining sets switched to the \"{v}\" variation: {b}",
+adj_var_many:"Sets {n} saved. Remaining sets switched to the \"{v}\" variation: {b}",
+adj_var_all:"All sets switched to the \"{v}\" variation: {b}",
+adj_badge:"variation: {x}",
+wa_mini:"Mini-quest statistics are collected since version 1.6.0 (days tracked: {d} of 7) — missing older records are not counted as a failure.",
+wa_due:"Weekly Progress Analysis Ready",
+wa_go:"Analyze Progress",
+wa_later:"Later",
+wa_btn:"Weekly analysis (AI)",
+wa_list:"Saved analyses",
+wa_none:"No analyses yet.",
+wa_src_ai:"AI",
+wa_src_local:"local",
+wa_loading:"ANALYZING WEEKLY PROGRESS...",
+wa_done:"Weekly analysis ready",
+wa_local:"Local analysis",
+wa_wins:"Wins",
+wa_stalls:"Stalls",
+wa_recs:"Recommendations",
+wa_nowins:"No clear wins in the numbers.",
+wa_nostalls:"No stalls detected.",
+wa_norecs:"No recommendations.",
+wa_nokey:"No Gemini key: AI analysis is unavailable. You can run the local analysis.",
+wa_busy:"The Gemini server is busy. Try again later or run the local analysis.",
+wa_err:"AI analysis error: {e}",
+lw_h_none:"No workouts this week — progress can't be judged",
+lw_s_none:"No workouts were completed in the last 7 days (the week before: {pn}). Nothing to compare.",
+lw_none_stall:"No data for the week: no tonnage and no working weights.",
+lw_rec_start:"Start with one light workout this week and finish the quest — the analysis will get more accurate.",
+lw_h_first:"First week on record: nothing to compare with yet",
+lw_h_up:"Progress is on: more wins than stalls",
+lw_h_flat:"Progress slowed: more stalls than wins",
+lw_h_mix:"A mixed week: some growth, some standing still",
+lw_sum:"Last 7 days - workouts: {n}, total tonnage: {t} kg. The week before - workouts: {pn}, tonnage: {pt} kg.",
+lw_win_e1:"{x}: estimated e1RM rose from {a} to {b} kg (+{d} kg).",
+lw_win_reps:"{x}: best set rose from {a} to {b} reps.",
+lw_win_ton:"Tonnage rose from {a} to {b} kg (+{p}%).",
+lw_win_wk:"More workouts this week: {a} → {b}.",
+lw_stall_e1:"{x}: e1RM did not grow ({a} → {b} kg).",
+lw_down_e1:"{x}: e1RM dropped from {a} to {b} kg ({d} kg).",
+lw_stall_reps:"{x}: best set did not grow ({a} → {b} reps).",
+lw_down_ton:"Tonnage fell from {a} to {b} kg (-{p}%).",
+lw_rpe_hard:"{n} of {t} exercises were rated \"{h}\" — the load is at the limit.",
+lw_rec_stall:"On exercises without growth keep the weight and add a rep per set; after two misses in a row the System will lower the weight a little by itself.",
+lw_rec_rest:"Many Max Effort marks: add a rest day, sleep 7-9 hours and do not raise weights this week.",
+lw_rec_up:"Most exercises were marked easy: you can raise working weights — the System will do it after your next sets.",
+lw_rec_freq:"Workouts this week: {n}. Aim for at least 3 — progress depends on consistency.",
+lw_rec_keep:"Keep the current plan: progression is working, nothing to change.",
+lw_rec_meas:"Take tape measurements once a month (morning, before food and training) and judge weekly progress by working weights, reps and e1RM.",
+weekPrompt:"You are the System from Solo Leveling: a dry, precise coach-analyst. Below is JSON with the totals of the last 7 days and the previous 7 days. Judge progress only by these numbers, invent nothing. e1RM is the estimated one-rep max (Epley formula). Answer strictly in English, without Markdown, as JSON matching the schema: headline - a one-line verdict; summary - 2-3 sentences; wins - 2-4 items with concrete numbers; stalls - items where there is no progress (may be empty); recommendations - 2-3 concrete tips. If data is sparse, say so honestly. If days_tracked in mini_quests is below 7, mini-quest statistics have been collected only recently (since version 1.6.0): do not treat missing older records as a failure and mention this in one phrase. Data: ",
 toScanner:"Open the Scanner",
 day:"DAY {n}",
 nextDay:"Next day →",
@@ -1016,7 +1169,16 @@ wipeBtn:"Reset everything and start over",
 wz_step:"PLAYER INITIALIZATION · STEP {a} / {b}",
 wz_hello:"The System welcomes you. New Player detected. Starting calibration...",
 wz_nameHint:"If left empty you will be \"Hunter\".",
-wz_fill:"Fill in all measurements with positive numbers.",
+wz_fill:"Enter your height and weight as positive numbers.",
+wz_optional:"Height and weight are required. The other measurements are optional: add them later in the Scanner. With them the System estimates body fat more accurately.",
+optional:"optional",
+sc_why_title:"Why measurements matter",
+sc_why:"Height and weight give only a basic BMI. Full measurements (waist, neck, chest, biceps, thigh) let the System calculate body fat, body proportions, your starting rank and starting loads more accurately. You can start right now without a tape and add them later.",
+an_est:"Estimated from BMI, sex and age: tape measurements will make it more accurate.",
+calib_hint:"Calibration in progress. Enter your real reps and weight in every set and rate the difficulty at the end (Easy / Just Right / Max Effort) — that is how the System learns your real limits and picks your next quests accurately.",
+xp_pending:"+{n} XP pending",
+dq_reps:"{x}: {n} reps through the day",
+dq_spread:"Spread across the day (separate from workout)",
 back:"Back",
 next:"Next",
 wz_finish:"Finish calibration",
@@ -1110,7 +1272,7 @@ quotes:[[0,"A hundred push-ups, a hundred squats, a hundred sit-ups — every da
 musKeys:["primary","secondary"],
 musRe:"primary[^:]*:\\s*([^;]+);?\\s*(?:secondary[^:]*:\\s*(.+))?",
 needn:[["smith",["smith"]],["preacher",["preacher"]],["incline|backrest",["bench"]],["roman chair|hyperextension|back extension",["hyper"]],["crossover",["cross"]],["low cable|seated cable",["row"]],["pulldown|high pulley",["lat","cross"]],["leg press",["legpress"]],["pec ?deck",["pecdeck"]],["assisted (pull|dip)",["gravit"]],["leg (extension|curl)",["legext","legcurl"]],["machine row|lever row",["rowm"]],["machine calf",["calfm"]],["(machine shoulder|shoulder press machine)",["shoulderm"]],["(machine chest|chest press machine)",["chestm"]]],
-prompt:"You are the AI coach of \"the System\". Build today's workout. The day type is in the day_type field (strength, or recovery = light warm-up). Use the biometrics field (BMI, body fat, LBM, status and verdict) when choosing the load. Match exercise types and set schemes to training_goal. If gym machines, cables, benches and racks are present in active_equipment (rack, smith, preacher, hyper, lat, row, cross, legpress, legext, legcurl, pecdeck, chestm, shoulderm, rowm, gravit, calfm), actively combine free-weight basics with machine and cable work according to training_goal and vary the choice day to day. It is STRICTLY FORBIDDEN to suggest exercises or equipment that are not listed in active_equipment; do not invent equipment. Cardio machines (treadmill, bike, elliptical, rower) are only for warm-up and cool-down, do NOT include them in exercises. For machines take weights from machine_weights_kg (for smith from barbell_weights_kg). If bench:false, use \"Barbell Floor Press\" and \"Dumbbell Floor Press\" instead of bench presses. Use only weights from barbell_weights_kg / dumbbell_weights_kg. In history, done is the total reps over all sets and s is the number of sets. A strength day has 4–5 exercises; a light warm-up has 2–3 light exercises (30–40% of working weight or bodyweight) for yesterday's tired muscles. STRICTLY do not use muscle groups listed in yesterday_muscles. Strictly respect weight limits. ALWAYS include suitable items from active_equipment (including user-added ones); in the equipment field give the equipment key or the exact custom item name. Vary calisthenics and include wrist and forearm work (frog stand, L-sit, planche lean, dead hang, towel hang, fingertip push-ups, wrist-roll push-ups, wrist curls, pinch hold) when it fits the equipment and muscle group. Be extremely brief. For every exercise: name_ru and name_en are 2–4 word names in Russian and in English; tech is in English only, 1–2 short sentences, at most 140 characters: just the grip and the key movement, no step lists or essays. nutrition is one tip for today in English, 1–2 sentences, at most 160 characters. MANDATORY RULES: 1) in the tech of every exercise explicitly state the grip type: palms facing you (underhand/supinated), palms facing away (overhand/pronated) or palms facing each other (neutral). 2) If a Deadlift is included, place it strictly at the end of the main strength block — after all other strength exercises, before abs and cool-down. 3) For static holds (Frog Stand, Plank, L-sit, hangs) always prescribe the load in seconds: reps = number of seconds. EVERY exercise must contain the boolean field isTimed: set isTimed=true for Frog Stand, Plank and any time-based hold, otherwise isTimed=false. Return ONLY JSON matching the given schema. Weight is in kg (0 for bodyweight). Take into account rpe_history (easy — you may raise the load slightly, ok — as planned, max — do not raise weight or reps), strength_benchmarks (calibrated maxes) and player_class. Use the history: after full completion add a weight step, after partial completion lower or keep it. RESPONSE LANGUAGE: tech and nutrition in English only; name_ru in Russian, name_en in English. PLAYER PROFILE (the athlete field) overrides the other rules: account for sex and age when loading; injuries are sore areas (shoulders, lower_back, knees, wrists_elbows), STRICTLY do not prescribe exercises that load them; training_level=beginner means 3–4 exercises of 2–3 sets at about 70% of usual weights, with no pike push-ups, frog stand, archer push-ups or handstands; advanced may progress faster. Data: ",
+prompt:"You are the AI coach of \"the System\". Build today's workout. The day type is in the day_type field (strength, or recovery = light warm-up). Use the biometrics field (BMI, body fat, LBM, status and verdict) when choosing the load. Match exercise types and set schemes to training_goal. If gym machines, cables, benches and racks are present in active_equipment (rack, smith, preacher, hyper, lat, row, cross, legpress, legext, legcurl, pecdeck, chestm, shoulderm, rowm, gravit, calfm), actively combine free-weight basics with machine and cable work according to training_goal and vary the choice day to day. It is STRICTLY FORBIDDEN to suggest exercises or equipment that are not listed in active_equipment; do not invent equipment. Cardio machines (treadmill, bike, elliptical, rower) are only for warm-up and cool-down, do NOT include them in exercises. For machines take weights from machine_weights_kg (for smith from barbell_weights_kg). If bench:false, use \"Barbell Floor Press\" and \"Dumbbell Floor Press\" instead of bench presses. Use only weights from barbell_weights_kg / dumbbell_weights_kg. In history, done is the total reps over all sets and s is the number of sets. A strength day has 4–5 exercises; a light warm-up has 2–3 light exercises (30–40% of working weight or bodyweight) for yesterday's tired muscles. STRICTLY do not use muscle groups listed in yesterday_muscles. Strictly respect weight limits. ALWAYS include suitable items from active_equipment (including user-added ones); in the equipment field give the equipment key or the exact custom item name. Vary calisthenics and include wrist and forearm work (frog stand, L-sit, planche lean, dead hang, towel hang, fingertip push-ups, wrist-roll push-ups, wrist curls, pinch hold) when it fits the equipment and muscle group. Be extremely brief. For every exercise: name_ru and name_en are 2–4 word names in Russian and in English; tech is in English only, 1–2 short sentences, at most 140 characters: just the grip and the key movement, no step lists or essays. nutrition is one tip for today in English, 1–2 sentences, at most 160 characters. MANDATORY RULES: 1) in the tech of every exercise explicitly state the grip type: palms facing you (underhand/supinated), palms facing away (overhand/pronated) or palms facing each other (neutral). 2) If a Deadlift is included, place it strictly at the end of the main strength block — after all other strength exercises, before abs and cool-down. 3) For static holds (Frog Stand, Plank, L-sit, hangs) always prescribe the load in seconds: reps = number of seconds. EVERY exercise must contain the boolean field isTimed: set isTimed=true for Frog Stand, Plank and any time-based hold, otherwise isTimed=false. Return ONLY JSON matching the given schema. Weight is in kg (0 for bodyweight). Take into account rpe_history (easy — you may raise the load slightly, ok — as planned, max — do not raise weight or reps), strength_benchmarks (calibrated maxes) and player_class. Use the history: after full completion add a weight step, after partial completion lower or keep it. RESPONSE LANGUAGE: tech and nutrition in English only; name_ru in Russian, name_en in English. PLAYER PROFILE (the athlete field) overrides the other rules: account for sex and age when loading; injuries are sore areas (shoulders, lower_back, knees, wrists_elbows), STRICTLY do not prescribe exercises that load them; training_level=beginner means 3–4 exercises of 2–3 sets at about 70% of usual weights, with no pike push-ups, frog stand, archer push-ups or handstands; advanced may progress faster. WEIGHTS AND PLATES: plates_kg, dumbbell_handle_kg and bar_kg are the player's real plate set. Do NOT give the same weight to a compound and an isolation exercise: isolation (lateral raises, flyes, curls, triceps, forearms) is several times lighter than the basic presses and pulls. If isolation_caps_kg is not null it is the weight ceiling for isolation for a beginner: when the smallest loadable weight is above it, use the empty handle or bar with 15–25 reps, or a bodyweight or band exercise. LEARNING: exercise_profile holds the player's real results; calibrating=true means little data, prescribe carefully; with streak_low>=2 and in weak_zones do not raise the load, in strong_zones you may progress faster. Data: ",
 ex:{
 squat:{"n":"Barbell Squat","i":["Bar on your upper traps, feet slightly wider than shoulders, torso tight.","Sit back and down until thighs are parallel to the floor, then drive up hard.","Knees track over toes, back straight, eyes forward."],"m":"quads, glutes|hamstrings, core, spinal erectors","b":"inhale on the way down, exhale on the way up; don't round your lower back, let knees cave in or lift your heels."},
 bench_press:{"n":"Bench Press","i":["Shoulder blades squeezed, feet on the floor, grip slightly wider than shoulders.","Lower the bar to your lower chest and press up in a slight arc.","Elbows about 45° to your torso, hips stay on the bench."],"m":"pectorals|front delts, triceps, forearms","b":"inhale as you lower, exhale as you press; don't bounce the bar, lift your hips or flare elbows to 90°."},
@@ -1351,6 +1513,14 @@ const AVOID={
   wrists_elbows:['diamond_pushup','finger_pushup','wrist_roll_pushup','archer_pushup','frog_stand','planche_lean','l_sit','wall_hspu','dip','close_dip','bench_dip','assisted_dip','shoulder_tap','sphinx_pushup','db_skullcrusher','db_wrist_curl','db_reverse_wrist_curl','bb_wrist_curl','pinch_hold','preacher_db_curl','preacher_bb_curl','rope_pushdown','bar_pushdown']};
 LIB.forEach(x=>{x.avoidIf=Object.keys(AVOID).filter(k=>AVOID[k].includes(x.n))});
 const INJURIES=Object.keys(AVOID),INJ_MUS={shoulders:'shoulders',knees:'legs',lower_back:'back',wrists_elbows:'arms'},LEVELS=['beginner','mid','adv'],HARD=['pike_pushup','frog_stand','archer_pushup','wall_hspu'];
+const ISO=['db_curl','db_lateral_raise','cable_fly','pec_deck','leg_extension','leg_curl','machine_calf_raise','face_pull','cable_lateral_raise','rope_pushdown','bar_pushdown','cable_curl','preacher_db_curl','preacher_bb_curl','cable_crunch','db_wrist_curl','db_reverse_wrist_curl','bb_wrist_curl','pinch_hold','db_floor_fly','db_front_raise','db_rear_delt_fly','db_skullcrusher','db_hammer_curl','db_side_bend','db_russian_twist'];
+// loadFactor: working load on the implement relative to the barbell bench press (per dumbbell for dumbbells)
+const LF={squat:1,bench_press:1,deadlift:1.2,overhead_press:0.6,barbell_row:0.9,front_squat:0.8,rack_pull:1.2,incline_bench_press:0.8,smith_bench_press:0.9,smith_squat:0.9,
+  db_bench_press:0.4,incline_db_press:0.33,db_rdl:0.35,db_lunge:0.25,db_bent_row:0.3,db_row:0.35,db_goblet_squat:0.25,goblet_squat:0.25,kb_row:0.25,kb_press:0.17,kb_swing:0.25,seated_db_press:0.3,db_shoulder_press:0.3,db_squeeze_press:0.2,db_pullover:0.2,db_sit_up:0.12,
+  db_curl:0.3,db_hammer_curl:0.3,preacher_db_curl:0.25,preacher_bb_curl:0.35,db_skullcrusher:0.25,db_lateral_raise:0.2,cable_lateral_raise:0.12,db_front_raise:0.2,db_rear_delt_fly:0.2,db_floor_fly:0.18,cable_fly:0.22,pec_deck:0.5,face_pull:0.25,rope_pushdown:0.35,bar_pushdown:0.4,cable_curl:0.35,
+  db_wrist_curl:0.15,db_reverse_wrist_curl:0.1,bb_wrist_curl:0.25,pinch_hold:0.1,db_russian_twist:0.12,db_side_bend:0.3,cable_crunch:0.3,leg_extension:0.5,leg_curl:0.45,machine_calf_raise:0.8,
+  machine_chest_press:0.7,lat_pulldown_wide:0.6,lat_pulldown_close:0.55,seated_cable_row:0.6,lever_row:0.6,leg_press:1.8,machine_shoulder_press:0.5};
+LIB.forEach(x=>{x.movementType=ISO.includes(x.n)?'isolation':'compound';x.loadFactor=LF[x.n]??0});
 let LANG='ru',WHO={};
 const CYR=/\p{Script=Cyrillic}/u;
 const D=()=>I18N[LANG];
@@ -1406,8 +1576,22 @@ const libOf=n=>LIB.find(x=>x.n===n||FLN[x.n]===n);
 // may this player do the exercise: no load on a sore area, nothing hard for a beginner
 const allowed=(n,m,S)=>{const x=libOf(n),inj=S.injuries||[];
   if(!x)return !(String(n).startsWith('cu|')&&inj.some(i=>INJ_MUS[i]===m));
-  return !inj.some(i=>x.avoidIf.includes(i))&&!(S.fitness==='beginner'&&(x.adv||HARD.includes(x.n)))};
-const poolOf=(inv,S={})=>{const ok=x=>allowed(x.n,x.m,S),p=LIB.filter(x=>inv[x.e]&&!x.adv&&(x.q||[]).every(k=>inv[k])).concat(custEx(inv)).map(x=>inv.bench||!FLN[x.n]?x:{...x,n:FLN[x.n]}).filter(ok);return p.length?p:LIB.filter(x=>x.e==='bodyweight'&&!x.adv&&ok(x))};
+  return !inj.some(i=>x.avoidIf.includes(i))&&!(S.fitness==='beginner'&&(x.adv||HARD.includes(x.n)))&&(!S.inv||heavyOk(x,S))};
+// ceiling for an isolation lift of a beginner or a level-1 player without saved progress
+const isoCap=(x,S)=>{const l=libOf(x.n);if(!l||l.movementType!=='isolation'||!(l.loadFactor>0)||isBW(x.e)||S.prog?.[x.n]||!(S.fitness==='beginner'||S.level<=1))return 0;
+  const bw=+(S.meas?.[S.meas.length-1]?.w)||75;return +(bw*l.loadFactor*0.5*(S.sex==='f'?0.7:1)).toFixed(1)};
+// the smallest loadable weight is already too heavy: the exercise is not offered at all
+const heavyOk=(x,S)=>{const c=isoCap(x,S);if(!c)return true;const A=getAchievableWeights(x.e,S.inv);return !A||A[0]<=c+1e-9};
+// weight above the ceiling: the heaviest loadable weight under it (an empty bar or handle) with more reps
+const capW=(x,S,w,r,want=w)=>{const c=isoCap(x,S);if(!c)return {w,r};let nw=w;
+  if(w>c){const A=getAchievableWeights(x.e,S.inv),ok=A?A.filter(v=>v<=c+1e-9):[];nw=A?(ok.length?ok[ok.length-1]:w):Math.max(S.inv.step,Math.floor(c/S.inv.step)*S.inv.step)}
+  return nw<want*0.8?{w:nw,r:Math.min(25,Math.round(r*1.6))}:{w:nw,r}};
+// a new lift starts from the nearest calibrated one through the load factors
+const guessW=(S,x)=>{if(!(x.loadFactor>0))return 0;
+  const refs=Object.entries(S.exerciseProfile||{}).map(([id,p])=>({p,l:libOf(id)})).filter(({p,l})=>l&&p.e1rm>0&&!p.calibrating&&l.loadFactor>0&&!isBW(l.e));if(!refs.length)return 0;
+  const ref=refs.find(r=>r.l.m===x.m&&r.l.movementType===x.movementType)||refs.find(r=>r.l.m===x.m)||refs.find(r=>r.l.movementType==='compound')||refs[0];
+  return +(ref.p.e1rm/ref.l.loadFactor*x.loadFactor/(1+x.r/30)).toFixed(1)};
+const poolOf=(inv,S={})=>{const SS={...S,inv},ok=x=>allowed(x.n,x.m,SS),p=LIB.filter(x=>inv[x.e]&&!x.adv&&(x.q||[]).every(k=>inv[k])).concat(custEx(inv)).map(x=>inv.bench||!FLN[x.n]?x:{...x,n:FLN[x.n]}).filter(ok);return p.length?p:LIB.filter(x=>x.e==='bodyweight'&&!x.adv&&ok(x))};
 // neighbours of the same function, used when a muscle group has nothing left
 const NEAR={chest:['shoulders','arms'],shoulders:['chest','arms'],arms:['shoulders','chest'],back:['arms'],legs:['core'],core:['legs']};
 function getExerciseAlternatives(e,S,q){if(e.n==='mobility')return [];
@@ -1451,24 +1635,28 @@ function anthro(v,who=WHO){
   const fem=who.sex==='f',hip=n('hp'),sh=fem?8:0;
   let bf=F(tl)&&F(nk)&&F(h)&&tl>nk?495/(1.0324-0.19077*Math.log10(tl-nk)+0.15456*Math.log10(h))-450:NaN;
   // women: US Navy with hips; without hips the mean of the Deurenberg (BMI) and Lean (waist) estimates, both use age
-  if(fem){const age=who.age||30;bf=F(hip)&&F(tl)&&F(nk)&&F(h)&&tl+hip>nk?495/(1.29579-0.35004*Math.log10(tl+hip-nk)+0.221*Math.log10(h))-450:F(bmi)&&F(tl)?(1.2*bmi+0.23*age-5.4+0.439*tl+0.221*age-9.4)/2:NaN}
+  let est=false;
+  if(fem){const age=who.age||30;if(F(hip)&&F(tl)&&F(nk)&&F(h)&&tl+hip>nk)bf=495/(1.29579-0.35004*Math.log10(tl+hip-nk)+0.221*Math.log10(h))-450;else if(F(bmi)&&F(tl)){bf=(1.2*bmi+0.23*age-5.4+0.439*tl+0.221*age-9.4)/2;est=true}else bf=NaN}
+  // only height and weight: Deurenberg estimate from BMI, sex and age
+  if(!F(bf)&&F(bmi)){bf=1.2*bmi+0.23*(who.age||30)-(fem?0:10.8)-5.4;est=true}
   if(F(bf))bf=Math.min(60,Math.max(2,bf));
   const fat=F(bf)&&F(w)?w*bf/100:NaN,lbm=F(fat)?w-fat:NaN;
   const bs=!F(bmi)?'—':bmiCat(bmi);
   const rk=!F(bf)?'—':t(bf<6+sh?'rk_crit':bf<14+sh?'rk_ath':bf<18+sh?'rk_combat':bf<25+sh?'rk_std':'rk_over');
   let st='—',vd=t('an_empty');
-  if(F(bmi)&&F(bf)&&F(wr)){
+  if(F(bmi)&&F(bf)){
     if(bmi>=25&&bf<=20+sh&&wr<0.5){st=t('an_heavy');vd=t('an_heavyD',{lbm:lbm.toFixed(1)})}
     else if(bmi>=25&&(bf>24+sh||wr>=0.5)){st=t('an_load');vd=t('an_loadD',{fat:fat.toFixed(1),tw:Math.round(lbm/(1-0.155-sh/100))})}
     else if(bmi>=18.5&&bmi<25&&bf>22+sh){st=t('an_skinny');vd=t('an_skinnyD')}
-    else{st=t('an_ok');vd=t('an_okD',{bmi:bmi.toFixed(1),bf:bf.toFixed(1),wr:wr.toFixed(2)})}
+    else{st=t('an_ok');vd=t('an_okD',{bmi:bmi.toFixed(1),bf:bf.toFixed(1),wr:F(wr)?wr.toFixed(2):'—'})}
   }else if(F(bmi))vd=t('an_partial');
-  return {bmi,bf,fat,lbm,wr,bs,rk,st,vd,ctx:{bmi:F(bmi)?+bmi.toFixed(1):null,body_fat_percent:F(bf)?+bf.toFixed(1):null,lbm_kg:F(lbm)?+lbm.toFixed(1):null,whtr:F(wr)?+wr.toFixed(2):null,status:st,verdict:vd}};
+  if(est&&F(bf))vd+=' '+t('an_est');
+  return {bmi,bf,est,fat,lbm,wr,bs,rk,st,vd,ctx:{bmi:F(bmi)?+bmi.toFixed(1):null,body_fat_percent:F(bf)?+bf.toFixed(1):null,lbm_kg:F(lbm)?+lbm.toFixed(1):null,whtr:F(wr)?+wr.toFixed(2):null,status:st,verdict:vd}};
 }
 const Anthro=({v})=>{const a=anthro(v),F=Number.isFinite,f=(x,d)=>F(x)?x.toFixed(d):'—';
   return html`<div class='pn pv p-3 mt-4 text-xs space-y-1'><div class='font-bold text-violet-200'>${t('sys')}${t('an_title')}</div>
   <div>• <b>${t('an_bmi')}</b> ${f(a.bmi,1)} — ${a.bs}</div>
-  <div>• <b>${t('an_fat')}</b> ${f(a.bf,1)}% — ${a.rk}</div>
+  <div>• <b>${t('an_fat')}</b> ${a.est&&Number.isFinite(a.bf)?'≈ ':''}${f(a.bf,1)}% — ${a.rk}</div>
   <div>• <b>${t('an_struct')}</b> ${t('an_structV',{lbm:f(a.lbm,1),fat:f(a.fat,1),wr:f(a.wr,2)})}</div>
   <div class='text-slate-300'>• <b>${t('an_verdict')}</b> ${a.st!=='—'?t('an_status',{s:a.st}):''}${a.vd}</div></div>`};
 function weekly(p,c){
@@ -1487,21 +1675,69 @@ const WkBox=({w})=>{const F=Number.isFinite,fm=x=>F(x)?+x.toFixed(1):'—';
   return html`<div class='pn pv p-3 mb-4 text-xs'><div class='font-bold text-violet-200 mb-1'>${t('sys')}${t('wk_title')}</div><div class='text-[10px] text-slate-500 mb-2'>${w.from} → ${w.to}</div>
   ${w.rows.map(r=>{const g=!F(r.d)||r.d===0?'text-slate-400':r.d*r.g>0?'text-emerald-300':'text-rose-300';return html`<div key=${r.k} class='flex justify-between mb-1'><span>${r.l}</span><span>${fm(r.a)} → ${fm(r.b)} ${r.u} <b class=${g}>${F(r.d)?(r.d>0?'+':r.d<0?'−':'±')+Math.abs(r.d):'—'}</b></span></div>`})}
   <div class='mt-2 text-slate-200'>${t('wk_verdict')} <b class='text-cyan-200'>${w.v}</b></div></div>`};
-function evalEx(e,inv,S){const adv=S?.fitness==='adv';const d=e.done,P=e.s*e.r,ratio=d==null?0:d/P,pc=Math.round(ratio*100);let w=e.w,r=e.r,m,swp,sw=false;
+// per-set targets: a finished set keeps the weight and reps it was planned with (e.setTargets[j]), the rest follow e.w / e.r
+const tw=(e,j)=>e.setTargets?.[j]?.w??e.w,tr=(e,j)=>e.setTargets?.[j]?.r??e.r,pOf=e=>Array.from({length:e.s},(_,j)=>tr(e,j)).reduce((a,x)=>a+x,0);
+const exTon=e=>e.done==null?0:ssOf(e).reduce((a,v,j)=>a+(v?tw(e,j)*(isTimedExercise(e)?1:v):0),0);
+const exE1=e=>isBW(e.e)||isTimedExercise(e)?0:Math.max(0,...ssOf(e).map((v,j)=>v>0?tw(e,j)*(1+v/30):0));
+const DAY_MS=864e5,WEEK_MS=7*DAY_MS,MEAS_DAYS=30;
+// variation of the remaining sets: e.vr={n,e,m} is what the unfinished sets are done as (e.w / e.r then belong to it);
+// a finished set keeps its own id and load in setTargets[j] ({w,r,n?,e?}; no n = the original exercise)
+const effE=e=>e.vr?{...e,n:e.vr.n,e:e.vr.e,m:e.vr.m||e.m,name:undefined,nameEn:undefined}:e;
+const setN=(e,j)=>{const x=e.setTargets?.[j];return x?(x.n||e.n):(e.vr&&ssOf(e)[j]==null?e.vr.n:e.n)};
+const multiV=e=>!!e.vr||(e.setTargets||[]).some(x=>x&&x.n);
+// the sets grouped by the exercise id actually performed: every group is a small exercise of its own
+const parts=e=>{const ss=ssOf(e),ids=[...new Set(ss.map((_,j)=>setN(e,j)))];
+  return ids.map(id=>{const js=ss.map((_,j)=>j).filter(j=>setN(e,j)===id),tg=js.map(j=>e.setTargets?.[j]||{w:e.w,r:e.r}),sets=js.map(j=>ss[j]),last=tg[tg.length-1];
+    return {...e,n:id,e:id===e.n?e.e:(js.map(j=>e.setTargets?.[j]?.e).find(Boolean)||e.vr?.e||e.e),m:id===e.n?e.m:(e.vr?.m||e.m),s:js.length,sets,setTargets:tg,w:last.w,r:last.r,done:sets.some(v=>v!=null)?sets.reduce((a,x)=>a+(x||0),0):null,draft:null,vr:null}})};
+// progression, stats and the learning profile are written per id that was really performed
+const recAll=(S,e,v,prog,es,ep)=>{
+  if(!multiV(e)){prog[e.n]={w:v.w,r:v.r,swap:v.swp,...secOf(e)};es[e.n]=rpeStat(e);ep[e.n]=learn(ep[e.n],e,e.rpe);return}
+  parts(e).filter(p=>p.done!=null).forEach(p=>{const pv=evalEx(p,S.inv,S);prog[p.n]={w:pv.w,r:pv.r,swap:pv.swp,...secOf(p)};es[p.n]=rpeStat(p);ep[p.n]=learn(ep[p.n],p,e.rpe)})};
+const hEx=e=>({n:e.n,w:e.w,r:e.r,s:e.s,done:e.done,sets:ssOf(e).map((v,j)=>v==null?null:[tw(e,j),v]),rpe:e.rpe||null,ton:Math.round(exTon(e)),e1:+exE1(e).toFixed(1)});
+// ladders of one movement pattern, easiest first; a variation is the nearest step on the same ladder that the inventory, level and injuries allow
+const LADDERS=[['machine_chest_press','smith_bench_press','db_floor_press','db_bench_press','floor_press','bench_press','incline_db_press','incline_bench_press','dip'],
+  ['leg_press','smith_squat','db_goblet_squat','goblet_squat','squat','front_squat'],
+  ['machine_shoulder_press','db_shoulder_press','seated_db_press','kb_press','overhead_press'],
+  ['assisted_pullup','lat_pulldown_close','lat_pulldown_wide','pullup'],
+  ['seated_cable_row','lever_row','kb_row','db_row','db_bent_row','barbell_row'],
+  ['rack_pull','deadlift'],['cable_curl','db_curl','preacher_db_curl','preacher_bb_curl']];
+const varOf=(S,q,ef,e,dir)=>{const lad=LADDERS.find(l=>l.includes(ef.n)),l0=libOf(ef.n);if(!lad||!l0)return null;
+  const i=lad.indexOf(ef.n),pool=poolOf(S.inv,S),used=q.ex.flatMap(x=>[x.n,x.vr&&x.vr.n]);
+  const id=(dir>0?lad.slice(i+1):lad.slice(0,i).reverse()).find(c=>{const l=libOf(c);return l&&l.n!==l0.n&&l.m===l0.m&&(c===e.n||(pool.some(x=>x.n===c)&&!used.includes(c)))});
+  if(!id)return null;
+  const lv=libOf(id),eq=lv.e,rn=cl(e.r,5,15);
+  if(isBW(eq))return {n:id,e:eq,m:lv.m,w:0,r:cl(lv.r,4,30)};
+  if(!(l0.loadFactor>0&&lv.loadFactor>0))return null;
+  // same estimated 1RM through the load factors, a bit lower for a harder variation, only loadable weights
+  const want=ef.w*(1+e.r/30)/l0.loadFactor*lv.loadFactor/(1+rn/30)*(dir>0?0.9:1),A=getAchievableWeights(eq,S.inv),w0=A?(A.filter(x=>x<=want+1e-9).pop()??A[0]):clampW({e:eq,w:want},S.inv),c=capW({n:id,e:eq,m:lv.m},S,w0,rn,want);
+  return {n:id,e:eq,m:lv.m,w:c.w,r:c.r}};
+function evalEx(e,inv,S){const adv=S?.fitness==='adv',d=e.done,P=pOf(e),ratio=d==null?0:d/P,pc=Math.round(ratio*100),rpe=e.rpe,bw=isBW(e.e),tm=isTimedExercise(e);
+  const low=d!=null&&(ratio<0.8||rpe==='max'),sl=low?(S?.exerciseProfile?.[e.n]?.streakLow||0)+1:0,lib=libOf(e.n),lo=lib?lib.r:e.r,hi=lo+4;let w=e.w,r=e.r,m,swp,sw=false;
   if(d==null)m={k:'ev_skip'};
+  // after a miss or a max effort never raise; the second miss in a row is a soft rollback (-12% weight or -2 reps)
+  else if(low){
+    if(sl<2)m={k:'ev_hold',v:{d,p:P,pc}};
+    else if(bw||tm){r=Math.max(tm?5:3,r-(tm?5:2));m={k:tm?'ev_lowSec':'ev_lowRep',v:{d,p:P,r}}}
+    else{const A=getAchievableWeights(e.e,inv),tg=w*0.88,nw=A?(A.filter(v=>v<=tg+1e-9).pop()??A[0]):clampW({...e,w:tg},inv);
+      if(nw<w){m={k:'ev_low',v:{d,p:P,pc,x2:fmt(w-nw)}};w=nw}else{r=Math.max(3,r-2);m={k:'ev_lowRep',v:{d,p:P,r}}}}}
   else if(ratio>=1){
-    if(isBW(e.e)){if(isTimedExercise(e)){r=Math.min(120,e.r+(adv?10:5));m={k:adv?'ev_sec10':'ev_sec'}}else{r=e.r+(adv?2:1);m={k:adv?'ev_rep2':'ev_rep'}}}
+    if(bw){if(tm){r=Math.min(120,e.r+(adv?10:5));m={k:adv?'ev_sec10':'ev_sec'}}else{r=e.r+(adv?2:1);m={k:adv?'ev_rep2':'ev_rep'}}}
+    // double progression: reps up to the top of the range first, then the smallest weight step
+    else if(lib&&r<hi){const u=(rpe==='easy'||adv)&&hi-r>=2?2:1;r=Math.min(hi,r+u);m={k:u>1?'ev_rep2':'ev_rep'}}
     else{const nw=stepW(e,inv,1);
-      if(nw>w){m={k:'ev_weight',v:{d:fmt(nw-w)}};w=nw}
+      if(nw>w){const big=(nw-w)/Math.max(w,1)>=0.05;m={k:'ev_weight',v:{d:fmt(nw-w)}};w=nw;if(lib)r=big?lo:Math.max(lo,r-2)}
       else{const ch=CH[e.m],nx=ch&&ch[Math.max(ch.indexOf(e.n),0)+1];
         if(nx&&(!S||allowed(nx,e.m,S))){swp=nx;sw=true;m={k:'ev_swap',v:{x:nx}}}
         else m={k:'ev_cap'}}}}
-  else if(ratio>=0.8)m={k:'ev_hold',v:{d,p:P,pc}};
-  else if(isBW(e.e)){r=isTimedExercise(e)?Math.max(5,Math.round(d/e.s)):Math.max(3,Math.round(d/e.s)+1);m={k:isTimedExercise(e)?'ev_lowSec':'ev_lowRep',v:{d,p:P,r}}}
-  else{const nw=stepW(e,inv,-1);m={k:'ev_low',v:{d,p:P,pc,x2:fmt(w-nw)}};w=nw}
+  else m={k:'ev_hold',v:{d,p:P,pc}};
   return {w,r,m,swp,sw,ratio,ok:ratio>=1,xp:d==null?0:Math.round(Math.min(1,ratio)*20)+(ratio>=1?5:0),sg:d==null?0:ratio>=1?1:ratio>=0.8?0.5:0.2}}
-const evalL=e=>{const r=e.done==null?0:Math.min(1,e.done/(e.s*e.r));return {xp:Math.round(r*8),en:r*0.3,m:e.done==null?{k:'ev_lskip'}:{k:'ev_light',v:{d:e.done,p:e.s*e.r}},ok:r>=1}};
-const tonOf=q=>Math.round(q.ex.reduce((a,e)=>a+(e.done==null?0:e.w*(isTimedExercise(e)?ssOf(e).filter(v=>v).length:e.done)),0));
+// learning profile of one exercise: estimated 1RM (Epley) or best reps, samples, last RPE and the streak of misses
+const learn=(p0,e,rpe)=>{if(e.done==null)return p0;
+  const p=p0||{e1rm:0,bestReps:0,samples:0,lastRpe:null,streakLow:0,prevStreak:0,lastPct:0,calibrating:true},ss=ssOf(e).filter(v=>v!=null),best=ss.length?Math.max(...ss):0,e1=exE1(e),ratio=e.done/pOf(e),low=ratio<0.8||rpe==='max',wt=!isBW(e.e)&&e.w>0&&!isTimedExercise(e),n=p.samples+1;
+  return {...p,samples:n,calibrating:n<2,e1rm:wt&&e1>0&&(ratio>=0.8||!p.e1rm)?+e1.toFixed(1):p.e1rm,bestReps:Math.max(p.bestReps||0,best),lastRpe:rpe||null,lastPct:Math.round(ratio*100),prevStreak:p.streakLow,streakLow:low?p.streakLow+1:0}};
+const reRate=(p,rpe)=>{if(!p)return p;const low=p.lastPct<80||rpe==='max';return {...p,lastRpe:rpe,streakLow:low?(p.prevStreak||0)+1:0}};
+const evalL=e=>{const r=e.done==null?0:Math.min(1,e.done/pOf(e));return {xp:Math.round(r*8),en:r*0.3,m:e.done==null?{k:'ev_lskip'}:{k:'ev_light',v:{d:e.done,p:pOf(e)}},ok:r>=1}};
+const tonOf=q=>Math.round(q.ex.reduce((a,e)=>a+exTon(e),0));
 const fx=(S,q,str)=>({totalQuests:S.totalQuests+1,tonnage:S.tonnage+tonOf(q),dayLog:[...S.dayLog.filter(x=>x.d!==S.day),{d:S.day,ton:tonOf(q)}].slice(-14),mTrain:str?{...S.mTrain,...Object.fromEntries(q.ex.filter(e=>e.done!=null).map(e=>[e.m,S.day]))}:S.mTrain});
 const pickEx=(c,d)=>{if(!c.some(x=>x.g)||c.length<=7)return top5(c,d);const g={};c.forEach(x=>(g[x.m]=g[x.m]||[]).push(x));const L=Object.values(g).map(a=>{const nb=a.filter(x=>x.e!=='bodyweight');if(nb.length>=3)a=nb;const k=Math.max(3,Math.ceil(a.length*0.6)),h=a.slice(0,k),o=d%h.length;return h.slice(o).concat(h.slice(0,o))}),r=[];for(let i=0;r.length<5&&L.some(a=>i<a.length);i++)L.forEach(a=>{if(i<a.length&&r.length<5)r.push(a[i])});return r};
 const top5=(c,d)=>c.length>5?c.slice(0,4).concat(c[4+d%(c.length-4)]):c;
@@ -1583,13 +1819,15 @@ const secOf=x=>isTimedExercise(x)?{unit:'sec'}:{};
 function planned(S,x){let p=S.prog[x.n],es=S.exerciseStats&&S.exerciseStats[x.n];
   // holds are measured in seconds: ignore progress saved in reps
   if(isTimedExercise(x)){if(p&&p.unit!=='sec')p=undefined;if(es&&es.unit!=='sec')es=undefined}let w=p?.w??x.w,r=p?.r??x.r;
+  let guessed=false;
+  if(!p&&!isBW(x.e)&&!isTimedExercise(x)){const g=guessW(S,x);if(g>0){w=g;guessed=true}}
   // a beginner starts at 70% until real progress is saved
-  if(S.fitness==='beginner'&&!p){w*=0.7;if(isBW(x.e))r=Math.max(isTimedExercise(x)?5:3,Math.round(r*0.7))}
+  if(S.fitness==='beginner'&&!p&&!guessed){w*=0.7;if(isBW(x.e))r=Math.max(isTimedExercise(x)?5:3,Math.round(r*0.7))}
   if(es&&es.rpe==='max'){w=Math.min(w,es.w);r=Math.min(r,es.r)}
-  else if(es&&es.rpe==='easy'&&w>=es.w&&r>=es.r){if(isBW(x.e))r=Math.max(r,es.r+(isTimedExercise(x)?5:2));else w=Math.max(w,heavier(x.e,es.w,S.inv))}
+  else if(es&&es.rpe==='easy'&&w>=es.w&&r>=es.r){if(isBW(x.e))r=Math.max(r,es.r+(isTimedExercise(x)?5:2))}
   return {w,r}}
-const lightOf=(x,S)=>{const p=planned(S,x);return {n:x.n,e:x.e,st:'end',m:x.m,w:clampW({e:x.e,w:p.w*0.35},S.inv),s:2,r:isTimedExercise(x)?Math.max(5,Math.round(p.r*0.6)):isBW(x.e)?Math.max(8,Math.round(p.r*0.6)):15,done:null,light:true,...(isTimedExercise(x)?TIMED:{})}};
-const heavyOf=(x,S)=>{const p=planned(S,x);return {n:x.n,e:x.e,st:x.st,m:x.m,w:clampW({e:x.e,w:p.w},S.inv),s:S.fitness==='beginner'?cl(x.s,2,3):x.s,r:p.r,done:null,...(isTimedExercise(x)?TIMED:{})}};
+const lightOf=(x,S)=>{const p=planned(S,x);return {n:x.n,e:x.e,st:'end',m:x.m,w:capW(x,S,clampW({e:x.e,w:p.w*0.35},S.inv),15).w,s:2,r:isTimedExercise(x)?Math.max(5,Math.round(p.r*0.6)):isBW(x.e)?Math.max(8,Math.round(p.r*0.6)):15,done:null,light:true,...(isTimedExercise(x)?TIMED:{})}};
+const heavyOf=(x,S)=>{const p=planned(S,x),c=capW(x,S,clampW({e:x.e,w:p.w},S.inv),p.r,p.w);return {n:x.n,e:x.e,st:x.st,m:x.m,w:c.w,s:S.fitness==='beginner'?cl(x.s,2,3):x.s,r:c.r,done:null,...(isTimedExercise(x)?TIMED:{})}};
 const rpeStat=e=>({rpe:e.rpe||null,w:e.w,r:e.r,done:e.done,sets:ssOf(e),ts:Date.now(),...secOf(e)});
 function swapFor(S,q,i){const e=q.ex[i],seen=e.seen||[];
   const all=getExerciseAlternatives(e,S,q);if(!all.length)return null;
@@ -1647,7 +1885,7 @@ function fresh0(){
     inv:{barbell:false,dumbbells:false,pullup:false,bodyweight:true,bench:false,dips:false,kettlebell:false,bands:false,rack:false,smith:false,preacher:false,hyper:false,lat:false,row:false,cross:false,legpress:false,legext:false,legcurl:false,pecdeck:false,chestm:false,shoulderm:false,rowm:false,gravit:false,calfm:false,treadmill:false,bike:false,elliptical:false,rower:false,custom:[],barWeight:20,dbHandle:2,plates:{},step:2.5,maxWeight:20,dbMax:2},
     prog:{},history:[],apiKey:'',goal:'general',inventoryMode:null,homeInventory:null,gymInventory:null,bg:1,apiKeyVerified:false,wu:null,report:null,meas:[],day:1,yType:'rest',sinceRest:0,lastStrDay:-1,lastMuscles:[],splitIdx:0,mode:'auto',type:'strength',dayDone:false,quest:null,
     streak:0,totalQuests:0,tonnage:0,dayLog:[],mTrain:{},lastMeasTs:Date.now(),lastMeasDay:1,qi:0,
-    aiPending:false,xnames:{},techCache:{},sex:'m',age:null,fitness:'mid',injuries:[],examPostponedUntil:null,exerciseStats:{},benchmarks:{},rank:0,cls:null,exam:null,rankUp:null,daily:null,water:null,sound:true};
+    aiPending:false,xnames:{},techCache:{},sex:'m',age:null,fitness:'mid',injuries:[],examPostponedUntil:null,exerciseProfile:{},calibDismissed:false,scanSeen:false,dailyLog:{},dailyLogSince:Date.now(),weeklyReports:[],lastWeeklyAnalysisAt:null,weeklyLaterUntil:null,exerciseStats:{},benchmarks:{},rank:0,cls:null,exam:null,rankUp:null,daily:null,water:null,sound:true};
 }
 function demo(lang){
   const s={...fresh0(),...init0(),lang,inited:true,streak:2,totalQuests:2,tonnage:11040,dayLog:[{d:1,ton:5440},{d:2,ton:5600}],mTrain:{legs:1,chest:1},lastMeasDay:3,qi:nextQuote()};
@@ -1696,12 +1934,17 @@ function load(){
     const rank=Number.isInteger(s.rank)&&s.rank>=0&&s.rank<6?s.rank:rankIdx(+s.level||1);
     const toSec=e=>{if(!isTimedExercise(e))return e;const x=LIB.find(l=>l.n===e.n&&l.timed),u={...e,...TIMED};
       return x&&!e.fin&&e.done==null&&!e.sets&&e.r<10?{...u,s:x.s,r:e.light?Math.max(5,Math.round(x.r*0.6)):x.r}:u};
-    return withProf({...d,...s,...normQuest({...s.quest,ex:s.quest.ex.map(toSec)},obj(s.xnames)),lang,inv,rank,exerciseStats:obj(s.exerciseStats),benchmarks:obj(s.benchmarks),techCache:obj(s.techCache),sex:s.sex==='f'?'f':'m',examPostponedUntil:s.examPostponedUntil>0?+s.examPostponedUntil:null,age:s.age>=10&&s.age<=100?Math.floor(s.age):null,fitness:LEVELS.includes(s.fitness)?s.fitness:'mid',injuries:Array.isArray(s.injuries)?INJURIES.filter(k=>s.injuries.includes(k)):[],sound:s.sound!==false,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
+    return withProf({...d,...s,...normQuest({...s.quest,ex:s.quest.ex.map(toSec)},obj(s.xnames)),lang,inv,rank,exerciseStats:obj(s.exerciseStats),benchmarks:obj(s.benchmarks),techCache:obj(s.techCache),exerciseProfile:obj(s.exerciseProfile),calibDismissed:!!s.calibDismissed,scanSeen:!!s.scanSeen,dailyLog:obj(s.dailyLog),dailyLogSince:+s.dailyLogSince>0?+s.dailyLogSince:Date.now(),weeklyReports:Array.isArray(s.weeklyReports)?s.weeklyReports.filter(r=>r&&r.report!==undefined||r&&r.stats):[],lastWeeklyAnalysisAt:+s.lastWeeklyAnalysisAt>0?+s.lastWeeklyAnalysisAt:null,weeklyLaterUntil:+s.weeklyLaterUntil>0?+s.weeklyLaterUntil:null,sex:s.sex==='f'?'f':'m',examPostponedUntil:s.examPostponedUntil>0?+s.examPostponedUntil:null,age:s.age>=10&&s.age<=100?Math.floor(s.age):null,fitness:LEVELS.includes(s.fitness)?s.fitness:'mid',injuries:Array.isArray(s.injuries)?INJURIES.filter(k=>s.injuries.includes(k)):[],sound:s.sound!==false,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
   }catch(e){return init()}
 }
 const rankOf=l=>l<5?'E':l<10?'D':l<20?'C':l<30?'B':l<45?'A':'S';
 const fmt=n=>+(+n).toFixed(2);
 
+const isoCaps=S=>{if(!(S.fitness==='beginner'||S.level<=1))return null;const bw=+(S.meas?.[S.meas.length-1]?.w)||75,k=0.5*(S.sex==='f'?0.7:1);return {raises_and_flyes:+(bw*0.2*k).toFixed(1),curls_and_extensions:+(bw*0.35*k).toFixed(1)}};
+const profileOf=S=>{const weak=new Set(),strong=new Set(),items=Object.entries(S.exerciseProfile||{}).filter(([,p])=>p&&p.samples>0).sort((a,b)=>b[1].samples-a[1].samples).slice(0,14).map(([id,p])=>{const l=libOf(id);
+    if(l){if(p.streakLow>=1)weak.add(l.m);else if(p.lastRpe==='easy')strong.add(l.m)}
+    return {exercise:exName(id),...(p.e1rm>0?{estimated_1rm_kg:p.e1rm}:{best_reps_or_seconds:p.bestReps}),samples:p.samples,calibrating:p.calibrating,last_rpe:p.lastRpe,streak_low:p.streakLow}});
+  return {exercises:items,weak_zones:[...weak],strong_zones:[...strong].filter(m=>!weak.has(m))}};
 const athleteOf=S=>({sex:S.sex==='f'?'female':'male',age:S.age,training_level:{beginner:'beginner',mid:'intermediate',adv:'advanced'}[S.fitness],injuries:S.injuries});
 const GEMINI_MODELS=['gemini-2.5-flash','gemini-2.5-flash-lite'],AI_TIMEOUT=35000;
 // thinking is switched off for 2.5 only: other models may reject the field
@@ -1782,6 +2025,86 @@ async function askTech(key,ctx,lang,signal){
   throw Object.assign(last,{busy});
 }
 
+// ---------- weekly progress analysis ----------
+const pdate=s=>{const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(s||''));return m?new Date(+m[3],+m[2]-1,+m[1],12).getTime():NaN};
+const hts=h=>Number.isFinite(h&&h.ts)?h.ts:pdate(h&&h.date);
+const isoOf=d=>{const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(d||''));return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
+const ruOf=iso=>{const [y,m,d]=iso.split('-');return d+'.'+m+'.'+y};
+const weekAgg=ws=>{const ex={},rpe={easy:0,ok:0,max:0};let ton=0;
+  ws.forEach(h=>(h.ex||[]).forEach(e=>{if(e.done==null)return;
+    const sets=Array.isArray(e.sets)?e.sets.filter(Boolean):Array.from({length:Math.max(1,e.s||1)},()=>[e.w||0,(e.done||0)/Math.max(1,e.s||1)]),
+      x=ex[e.n]||(ex[e.n]={n:e.n,maxW:0,best:0,e1:0,vol:0});let v=0;
+    sets.forEach(([w,r])=>{x.maxW=Math.max(x.maxW,w||0);x.best=Math.max(x.best,Math.round(r||0));if(w>0&&r>0)x.e1=Math.max(x.e1,w*(1+r/30));v+=(w||0)*(r||0)});
+    x.vol+=v;ton+=Number.isFinite(e.ton)?e.ton:v;if(e.rpe in rpe)rpe[e.rpe]++}));
+  return {workouts:ws.length,ton:Math.round(ton),rpe,ex}};
+// last 7 days against the 7 before them, only from the saved workout history
+const weekStats=(S,now=Date.now())=>{
+  const win=(a,b)=>S.history.filter(h=>{const x=hts(h);return x>a&&x<=b}),c=weekAgg(win(now-WEEK_MS,now)),p=weekAgg(win(now-2*WEEK_MS,now-WEEK_MS)),r1=x=>+(+x).toFixed(1);
+  const ex=Object.values(c.ex).sort((a,b)=>b.vol-a.vol).slice(0,8).map(x=>{const y=p.ex[x.n];return {n:x.n,maxW:x.maxW,best:x.best,e1:r1(x.e1),pMaxW:y?y.maxW:null,pBest:y?y.best:null,pE1:y&&y.e1>0?r1(y.e1):null,dE1:y&&y.e1>0&&x.e1>0?r1(x.e1-y.e1):null,dReps:y?x.best-y.best:null}});
+  const mini=Object.entries(S.dailyLog||{}).filter(([k])=>{const d=Date.parse(k+'T12:00:00');return d>now-WEEK_MS&&d<=now+DAY_MS}).reduce((a,[,v])=>a+(+v||0),0);
+  return {c:{workouts:c.workouts,ton:c.ton,rpe:c.rpe},p:{workouts:p.workouts,ton:p.ton,rpe:p.rpe},ex,mini,miniDays:Math.max(0,Math.min(7,Math.floor((now-(S.dailyLogSince||now))/DAY_MS))),goal:goalOf(S),fitness:S.fitness,level:S.level,ts:now}};
+const weekCtx=(st,lang)=>({period:'last 7 days vs the previous 7 days',goal:st.goal,fitness_level:st.fitness,player_level:st.level,workouts:{last7:st.c.workouts,prev7:st.p.workouts},tonnage_kg:{last7:st.c.ton,prev7:st.p.ton},rpe_last7:st.c.rpe,rpe_prev7:st.p.rpe,mini_quests:{done_last7:st.mini,days_tracked:st.miniDays,note:st.miniDays<7?'tracking started recently (v1.6.0); missing older days are NOT a failure':'7 days tracked'},
+  exercises:st.ex.map(x=>({name:I18N[lang].ex[x.n]?.n||x.n,max_weight_kg:x.maxW,prev_max_weight_kg:x.pMaxW,best_reps:x.best,prev_best_reps:x.pBest,e1rm_kg:x.e1,prev_e1rm_kg:x.pE1,e1rm_delta_kg:x.dE1}))});
+const tlang=(lang,k,v)=>{const s=I18N[lang][k]??I18N.ru[k]??k;return v?s.replace(/\{(\w+)\}/g,(m,x)=>v[x]??m):s};
+const exNm=(lang,id)=>I18N[lang].ex[id]?.n||(String(id).startsWith('cu|')?String(id).split('|')[2]:id);
+// local analytics: the same report structure, built only from the real numbers
+function localWeekly(st,lang){
+  const L=(k,v)=>tlang(lang,k,v),{c,p}=st,wins=[],stalls=[],recs=[],pct=p.ton>0?Math.round((c.ton-p.ton)/p.ton*100):null,rn=c.rpe.easy+c.rpe.ok+c.rpe.max;
+  if(!c.workouts)return {headline:L('lw_h_none'),summary:L('lw_s_none',{pn:p.workouts}),wins:[],stalls:[L('lw_none_stall')],recommendations:[L('lw_rec_start'),L('lw_rec_meas')]};
+  if(pct!=null&&pct>=5)wins.push(L('lw_win_ton',{a:p.ton,b:c.ton,p:pct}));
+  st.ex.forEach(x=>{const nm=exNm(lang,x.n);
+    if(x.dE1!=null){if(x.dE1>0.4)wins.push(L('lw_win_e1',{x:nm,a:x.pE1,b:x.e1,d:x.dE1}));else stalls.push(L(x.dE1<-0.4?'lw_down_e1':'lw_stall_e1',{x:nm,a:x.pE1,b:x.e1,d:x.dE1}))}
+    else if(!(x.e1>0)&&x.dReps!=null){if(x.dReps>0)wins.push(L('lw_win_reps',{x:nm,a:x.pBest,b:x.best}));else stalls.push(L('lw_stall_reps',{x:nm,a:x.pBest,b:x.best}))}});
+  if(p.workouts>0&&c.workouts>p.workouts)wins.push(L('lw_win_wk',{a:p.workouts,b:c.workouts}));
+  if(pct!=null&&pct<=-10)stalls.push(L('lw_down_ton',{a:p.ton,b:c.ton,p:-pct}));
+  const hard=c.rpe.max>=2&&c.rpe.max>=rn/2;
+  if(hard)stalls.push(L('lw_rpe_hard',{n:c.rpe.max,t:rn,h:tlang(lang,'rpe_max')}));
+  if(stalls.length)recs.push(L('lw_rec_stall'));
+  if(hard)recs.push(L('lw_rec_rest'));else if(rn>=2&&c.rpe.easy>=rn*0.6)recs.push(L('lw_rec_up'));
+  if(c.workouts<3)recs.push(L('lw_rec_freq',{n:c.workouts}));
+  if(!recs.length)recs.push(L('lw_rec_keep'));
+  if(recs.length<2)recs.push(L('lw_rec_meas'));
+  const first=!p.workouts&&st.ex.every(x=>x.pE1==null&&x.pBest==null);
+  return {headline:L(first?'lw_h_first':wins.length>stalls.length?'lw_h_up':stalls.length>wins.length?'lw_h_flat':'lw_h_mix'),summary:L('lw_sum',{n:c.workouts,t:c.ton,pn:p.workouts,pt:p.ton}),wins:wins.slice(0,4),stalls:stalls.slice(0,4),recommendations:recs.slice(0,3)}}
+// separate compact Gemini request (same model chain as the technique request)
+async function askWeekly(key,ctx,lang,signal){
+  const S_={type:'STRING'},list=(a,b)=>({type:'ARRAY',items:S_,minItems:a,maxItems:b});
+  const schema={type:'OBJECT',properties:{headline:S_,summary:S_,wins:list(1,4),stalls:{type:'ARRAY',items:S_,maxItems:4},recommendations:list(2,3)},required:['headline','summary','wins','stalls','recommendations']};
+  const prompt=I18N[lang].weekPrompt+JSON.stringify(ctx);
+  const call=async(m,extra)=>{const ac=new AbortController(),stop=()=>ac.abort();let late=false;
+    if(signal.aborted)stop();else signal.addEventListener('abort',stop,{once:true});
+    const h=setTimeout(()=>{late=true;ac.abort()},TECH_TIMEOUT);
+    try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1200,...extra}})});
+      if(!r.ok){let x='';try{x=(await r.json()).error.message}catch(e){}throw Object.assign(new Error('HTTP '+r.status+(x?': '+x:'')),{status:r.status})}
+      return await r.json()}
+    catch(e){if(late)throw Object.assign(new Error(t('ai_timeout')),{timeout:true});throw e}
+    finally{clearTimeout(h);signal.removeEventListener('abort',stop)}};
+  const str=v=>typeof v==='string'?v.trim():'',arr=(v,n)=>(Array.isArray(v)?v:[]).map(str).filter(Boolean).slice(0,n);
+  const parse=j=>{const c=j.candidates&&j.candidates[0],raw=((c&&c.content&&c.content.parts)||[]).map(p=>p.text||'').join('');
+    try{const o=JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1)),d={headline:str(o.headline),summary:str(o.summary),wins:arr(o.wins,4),stalls:arr(o.stalls,4),recommendations:arr(o.recommendations,3)};
+      if(!d.headline||!d.summary||!d.wins.length||!d.recommendations.length||CYR.test([d.headline,d.summary,...d.wins,...d.stalls,...d.recommendations].join(' '))!==(lang==='ru'))throw 0;
+      return d}
+    catch(e){console.error('[Gemini] bad weekly response:',raw);throw Object.assign(new Error(t('err_nojson')),{parse:true})}};
+  let last=null,busy=false;
+  for(const m of [...new Set([localStorage.getItem('geminiModel'),...GEMINI_MODELS].filter(Boolean))].slice(0,2)){
+    try{let j;try{j=await call(m,{responseSchema:schema,...thinkCfg(m)})}catch(e){if(e.status!==400||!/thinking|schema/i.test(e.message))throw e;j=await call(m,{})}
+      return parse(j)}
+    catch(e){if(signal.aborted)throw e;last=e;if(e.status===503||e.status===429)busy=true;else if(!(e.timeout||e.parse||e.status===404||e.status===500))throw e}}
+  throw Object.assign(last,{busy});
+}
+function WeeklyView({r,st}){
+  const sec=(k,items,empty)=>html`<div><div class="text-cyan-300 font-bold mt-3 mb-1">${t(k)}</div>${items.length?html`<ul class="list-disc pl-4 space-y-1" data-wa=${k}>${items.map((s,i)=>html`<li key=${i}>${s}</li>`)}</ul>`:html`<div class="text-slate-400" data-wa=${k}>${t(empty)}</div>`}</div>`;
+  return html`<div class="text-xs text-slate-200 text-left" data-weekly-report><div class="font-bold text-violet-200 text-sm" data-wa-headline>${r.headline}</div><div class="mt-1" data-wa-summary>${r.summary}</div>${sec('wa_wins',r.wins,'wa_nowins')}${sec('wa_stalls',r.stalls,'wa_nostalls')}${sec('wa_recs',r.recommendations,'wa_norecs')}${st&&st.miniDays<7&&html`<div class="text-[11px] text-slate-400 mt-3" data-wa-mini>${t('wa_mini',{d:st.miniDays})}</div>`}</div>`;
+}
+function WeeklyModal({m,onClose,onRetry,onLocal}){
+  return html`<div id="weekly-modal" role="dialog" aria-modal="true" class="fixed inset-0 z-[75] flex items-center justify-center p-4" style=${{background:'rgba(2,4,12,.92)'}}><div class="pn pv max-w-md w-full p-4 max-h-full overflow-y-auto">
+    ${m.phase==='ok'?html`<div class="font-bold text-violet-200 tracking-wide text-sm mb-2">${t('sys')}${t('wa_done')}<span class="text-[10px] text-slate-400 font-normal"> · ${t(m.src==='ai'?'wa_src_ai':'wa_src_local')}</span></div><${WeeklyView} r=${m.rep} st=${m.st}/><button class="btn btnp w-full mt-4 text-xs" data-act="weekly-close" onClick=${onClose}>${t('close')}</button>`
+    :html`<div class="font-bold text-violet-200 tracking-wide text-sm text-center" data-weekly-title>${t('sys')}${t('wa_loading')}</div>
+      ${m.phase==='err'?html`<div class="text-rose-300 text-xs mt-3 break-words text-center" data-weekly-err>${m.err}</div><div class="flex flex-col gap-2 mt-4"><button class="btn btnp text-xs" data-act="weekly-retry" onClick=${onRetry}>${t('ai_retry')}</button><button class="btn btng text-xs" data-act="weekly-local" onClick=${onLocal}>${t('wa_local')}</button><button class="btn text-xs" data-act="weekly-close" onClick=${onClose}>${t('close')}</button></div>`
+      :html`<div class="h-2 rounded-full bg-slate-800 overflow-hidden mt-4"><div class="h-full bg-violet-500" style=${{animation:'qb 1.6s ease-in-out infinite'}}></div></div><button class="btn w-full text-xs mt-4" data-act="weekly-close" onClick=${onClose}>${t('close')}</button>`}`}
+  </div></div>`;
+}
+
 function TechModal({m,onClose,onRetry,onBase}){
   return html`<div id="tech-modal" role="dialog" aria-modal="true" class="fixed inset-0 z-[75] flex items-center justify-center p-4" style=${{background:'rgba(2,4,12,.9)',opacity:m.closing?0:1,transition:'opacity .25s'}}><div class="pn pv max-w-sm w-full p-4 text-center">
     <div class="font-bold text-violet-200 tracking-wide text-sm">${t('sys')}${t('tech_title')}</div>
@@ -1824,14 +2147,18 @@ const Sensei=({i,bg,onNew})=>{const d=D(),ch=(I18N.ru.quotes[i]||I18N.ru.quotes[
       <div class='flex justify-between items-center'><span class='text-[10px] px-2 py-0.5 rounded-full border border-violet-400/60 text-violet-200 bg-slate-950/50'>${d.qb[ch]}</span>${onNew&&html`<button class='text-cyan-300 p-1 rounded-full bg-slate-950/50' onClick=${onNew}><${Ic} n='rot' c='w-4 h-4'/></button>`}</div>
       <div class='flex-1 flex items-center py-2'><div key=${i+LANG} class='qfade max-w-[78%] text-sm font-semibold italic text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]'>«${text}»</div></div>
       <div class='text-xs text-violet-200 text-right drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'>— ${d.qa[ch][0]}, «${d.qa[ch][1]}»</div></div></div>`};
+const toTop=()=>{window.scrollTo(0,0);const s=document.scrollingElement;if(s)s.scrollTop=0;document.documentElement.scrollTop=0;document.body.scrollTop=0;document.querySelectorAll('.overflow-y-auto').forEach(el=>{el.scrollTop=0})};
 const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+// reps for the whole day, not a workout set: grows with the rank, shrinks for a beginner and for a long workout
+const dailyReps=S=>{const sets=S.quest&&S.quest.type!=='rest'?S.quest.ex.reduce((a,e)=>a+e.s,0):0,k=sets>=16?0.85:sets>0&&sets<=8?1.1:1;
+  return Math.max(15,Math.round([30,50,75,100,125,150][Math.min(5,S.rank)]*({beginner:0.7,mid:1,adv:1.2}[S.fitness]||1)*k/5)*5)};
 function Daily({S,up,say}){
   const [open,setOpen]=useState(false),[,tick]=useState(0);useEffect(()=>{const iv=setInterval(()=>tick(x=>x+1),30000);return()=>clearInterval(iv)},[]);
   const day=today(),done=S.daily&&S.daily.date===day?S.daily.done:{},w=+S.meas[S.meas.length-1]?.w||75,ppk={general:1.6,strength:1.8,mass:2,fat:2}[goalOf(S)];
-  const items=[['water',t('dq_water',{l:(Math.round(w*30/100)/10).toLocaleString(locale())})],['protein',t('dq_protein',{g:Math.round(w*ppk)})],['move',t('dq_move')],['sleep',t('dq_sleep')]],n=items.filter(([k])=>done[k]).length;
-  const mark=(k,label)=>{if(done[k])return;const next={...done,[k]:true},all=items.every(([x])=>next[x]);up({daily:{date:day,done:next},...addXp(S,all?25:10)});say(t('sys')+(all?t('dq_bonus'):t('dq_xp',{x:label})))};
-  return html`<div class='pn mb-4 p-3' id='daily'><button type='button' class='w-full flex justify-between items-center gap-2 text-left' aria-expanded=${open} onClick=${()=>setOpen(!open)}><span class='font-bold text-cyan-300 glow text-sm'>${t('dq_title')}</span><span class='text-xs text-slate-400 shrink-0'>${n}/4 ${open?'▲':'▼'}</span></button>
-    ${open&&html`<div class='mt-3'>${items.map(([k,label])=>html`<button type='button' key=${k} data-dq=${k} disabled=${!!done[k]} class='w-full text-left flex gap-3 items-start mb-2' onClick=${()=>mark(k,label)}><span class=${'w-5 h-5 shrink-0 rounded border flex items-center justify-center text-xs '+(done[k]?'border-emerald-400 bg-emerald-500/30 text-emerald-200':'border-slate-500 text-transparent')}>✓</span><span class=${'text-xs '+(done[k]?'text-emerald-200':'text-slate-200')}>${label}</span></button>`)}</div>`}</div>`;
+  const items=[['water',t('dq_water',{l:(Math.round(w*30/100)/10).toLocaleString(locale())})],['protein',t('dq_protein',{g:Math.round(w*ppk)})],['move',t('dq_move')],['reps',t('dq_reps',{x:exName(['pushup','air_squat','glute_bridge','crunch'].find(n=>allowed(n,'',S))||'pushup'),n:dailyReps(S)})],['sleep',t('dq_sleep')]],n=items.filter(([k])=>done[k]).length;
+  const mark=(k,label)=>{if(done[k])return;const next={...done,[k]:true},all=items.every(([x])=>next[x]);up({daily:{date:day,done:next},dailyLog:Object.fromEntries(Object.entries({...S.dailyLog,[day]:Object.keys(next).length}).sort().slice(-30)),...addXp(S,all?25:10)});say(t('sys')+(all?t('dq_bonus'):t('dq_xp',{x:label})))};
+  return html`<div class='pn mb-4 p-3' id='daily'><button type='button' class='w-full flex justify-between items-center gap-2 text-left' aria-expanded=${open} onClick=${()=>setOpen(!open)}><span class='font-bold text-cyan-300 glow text-sm'>${t('dq_title')}</span><span class='text-xs text-slate-400 shrink-0'>${n}/${items.length} ${open?'▲':'▼'}</span></button>
+    ${open&&html`<div class='mt-3'>${items.map(([k,label])=>html`<button type='button' key=${k} data-dq=${k} disabled=${!!done[k]} class='w-full text-left flex gap-3 items-start mb-2' onClick=${()=>mark(k,label)}><span class=${'w-5 h-5 shrink-0 rounded border flex items-center justify-center text-xs '+(done[k]?'border-emerald-400 bg-emerald-500/30 text-emerald-200':'border-slate-500 text-transparent')}>✓</span><span class=${'text-xs '+(done[k]?'text-emerald-200':'text-slate-200')}>${label}${k==='reps'&&html`<span class='block text-[10px] font-normal text-slate-400' data-dq-note>${t('dq_spread')}</span>`}</span></button>`)}</div>`}</div>`;
 }
 const EXAM_PAUSE=7*24*60*60*1000;
 const ddmm=ts=>new Date(ts).toLocaleDateString(locale(),{day:'2-digit',month:'2-digit'});
@@ -1876,8 +2203,8 @@ function RankUp({S,up}){
     <button class='btn btnp w-full py-3' data-act='rankup-ok' disabled=${!S.cls} onClick=${()=>up({rankUp:null})}>${t('ex_ok')}</button></div></div>`;
 }
 const SoundBtn=({S,up})=>html`<button type="button" class="btn !py-0.5 !px-2 text-[10px]" data-act="sound" aria-pressed=${S.sound} onClick=${()=>{unlockAudio();up({sound:!S.sound})}}>${t(S.sound?'snd_on':'snd_off')}</button>`;
-function Quest({S,up,say,setMode,nextDay,goScan}){
-  const [open,setOpen]=useState({}),[rest,setRest]=useState(null),[now,setNow]=useState(Date.now());useEffect(()=>{if(!rest)return;const iv=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(iv)},[!rest]);useEffect(()=>{if(!rest)return;const iv=setInterval(()=>setRest(r=>r&&{...r,qi:nextQuote(),bg:nextBg(),k:(r.k||0)+1,fact:(r.fact+1)%I18N.ru.waterFacts.length}),10000);return()=>clearInterval(iv)},[!rest]);const rl=rest?Math.max(0,Math.ceil((rest.end-now)/1000)):0,due=Math.max(S.day-S.lastMeasDay,Math.floor((Date.now()-S.lastMeasTs)/864e5))>=7,q=S.quest,need=S.level*100,done=q.ex.filter(e=>e.done!=null).length;
+function Quest({S,up,say,setMode,nextDay,goScan,onWeekly}){
+  const [open,setOpen]=useState({}),[rest,setRest]=useState(null),[now,setNow]=useState(Date.now());useEffect(()=>{if(!rest)return;const iv=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(iv)},[!rest]);useEffect(()=>{if(!rest)return;const iv=setInterval(()=>setRest(r=>r&&{...r,qi:nextQuote(),bg:nextBg(),k:(r.k||0)+1,fact:(r.fact+1)%I18N.ru.waterFacts.length}),10000);return()=>clearInterval(iv)},[!rest]);const rl=rest?Math.max(0,Math.ceil((rest.end-now)/1000)):0,due=Math.max(S.day-S.lastMeasDay,Math.floor((Date.now()-S.lastMeasTs)/864e5))>=MEAS_DAYS,weekSince=S.lastWeeklyAnalysisAt||(S.history.length?hts(S.history[0]):NaN),weekDue=S.history.length>0&&Number.isFinite(weekSince)&&Date.now()-weekSince>=WEEK_MS&&!(S.weeklyLaterUntil>Date.now()),q=S.quest,need=S.level*100,done=q.ex.filter(e=>e.done!=null).length;
   // detailed technique: shown from the quest or the shared cache, the network is used only when both are empty
   const [tui,setTui]=useState({}),[tm,setTm]=useState(null),tac=useRef(null);useEffect(()=>()=>tac.current?.abort(),[]);
   const techOf=e=>{const d=e.detailedTech?.[LANG];return d&&d.n===e.n?d:S.techCache?.[e.n]?.[LANG]};
@@ -1906,62 +2233,79 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
       up({...a,stats:{...S.stats,end:fmt(S.stats.end+en)},dayDone:true,...fx(S,q,false),report:{qi:nextQuote(),xp:tx,rep,lvUp:a.level>S.level}});
       say(t('sys')+t('say_warmDone',{xp,en:fmt(en)}));return}
     if(!done){say(t('sys')+t('say_markOne'));return}
-    let xp=0,tx=0,sw=false;const prog={...S.prog},stats={...S.stats},rep=[],exerciseStats={...S.exerciseStats};
+    let xp=0,tx=0,sw=false;const prog={...S.prog},stats={...S.stats},rep=[],exerciseStats={...S.exerciseStats},exerciseProfile={...S.exerciseProfile};
     q.ex.forEach(e=>{if(e.fin){tx+=e.xpv||0;sw=sw||!!e.sw;rep.push({n:e.n,m:e.rm,ok:e.ok});return}
-      const v=evalEx(e,S.inv,S);if(e.done!=null){xp+=v.xp;stats[e.st]=fmt(stats[e.st]+v.sg)}tx+=v.xp;sw=sw||v.sw;prog[e.n]={w:v.w,r:v.r,swap:v.swp,...secOf(e)};if(e.done!=null&&!e.light)exerciseStats[e.n]=rpeStat(e);rep.push({n:e.n,m:v.m,ok:v.ok})});
+      const v=evalEx(e,S.inv,S);if(e.done!=null){xp+=v.xp;stats[e.st]=fmt(stats[e.st]+v.sg)}tx+=v.xp;sw=sw||v.sw;if(e.done!=null&&!e.light)recAll(S,e,v,prog,exerciseStats,exerciseProfile);else prog[e.n]={w:v.w,r:v.r,swap:v.swp,...secOf(e)};rep.push({n:e.n,m:v.m,ok:v.ok})});
     let lv=S.level,cx=S.xp+xp;
     while(cx>=lv*100){cx-=lv*100;lv++}
-    const history=[...S.history,{date:new Date().toLocaleDateString('ru-RU'),type:'strength',ex:q.ex.map(e=>({n:e.n,w:e.w,r:e.r,s:e.s,done:e.done}))}].slice(-10);
-    up({level:lv,xp:cx,stats,prog,exerciseStats,history,dayDone:true,lastStrDay:S.day,...fx(S,q,true),lastMuscles:[...new Set(q.ex.filter(e=>e.done!=null).map(e=>e.m))],splitIdx:(q.si??S.splitIdx)+1,sinceRest:S.sinceRest+1,report:{qi:nextQuote(),xp:tx,rep,lvUp:lv>S.level}});
+    const history=[...S.history,{date:new Date().toLocaleDateString('ru-RU'),type:'strength',ts:Date.now(),ex:q.ex.flatMap(e=>multiV(e)?parts(e).map(hEx):[hEx(e)])}].slice(-120);
+    up({level:lv,xp:cx,stats,prog,exerciseStats,exerciseProfile,history,dayDone:true,lastStrDay:S.day,...fx(S,q,true),lastMuscles:[...new Set(q.ex.filter(e=>e.done!=null).map(e=>e.m))],splitIdx:(q.si??S.splitIdx)+1,sinceRest:S.sinceRest+1,report:{qi:nextQuote(),xp:tx,rep,lvUp:lv>S.level}});
     say(t('sys')+(sw?t('say_swap'):'')+t('say_qDone',{xp:tx})+(lv>S.level?t('say_lvl',{lv}):''));
     window.scrollTo({top:0,behavior:'smooth'});
   };
   const factRef=useRef(Math.floor(Math.random()*6));const sig=useRef('');useEffect(()=>{if(!rest||rl>3||!S.sound)return;const k=rest.end+':'+rl;if(sig.current===k)return;sig.current=k;signal(rl)},[rl,rest&&rest.end]);
   const water=S.water&&S.water.day===S.day?S.water.n:0;
   const drink=()=>{const v=!rest.drank;setRest({...rest,drank:v});up({water:{day:S.day,n:Math.max(0,water+(v?1:-1))}})};
-  const setRpe=(i,v)=>{const e={...q.ex[i],rpe:v};up({quest:{...q,ex:q.ex.map((x,k)=>k===i?e:x)},...(!e.light&&e.done!=null&&(e.fin||S.dayDone)?{exerciseStats:{...S.exerciseStats,[e.n]:rpeStat(e)}}:{})})};
+  const setRpe=(i,v)=>{const e={...q.ex[i],rpe:v};up({quest:{...q,ex:q.ex.map((x,k)=>k===i?e:x)},...(!e.light&&e.done!=null&&(e.fin||S.dayDone)?{exerciseStats:{...S.exerciseStats,[e.n]:rpeStat(e)},exerciseProfile:{...S.exerciseProfile,[e.n]:reRate(S.exerciseProfile[e.n],v)}}:{})})};
   const swap=i=>{const e=q.ex[i],n=swapFor(S,q,i);if(!n){say(t('sys')+t('swap_none'));return}up({quest:{...q,ex:orderQuest(q.ex.map((x,k)=>k===i?n:x))}});say(t('sys')+t('swapped',{a:qName(e),b:qName(n)}))};
-  const startRest=(nx,small,set)=>{unlockAudio();const g=GOALS[goalOf(S)];setNow(Date.now());setRest({end:Date.now()+1000*(small?Math.min(60,g[0]):g[0]),qi:nextQuote(),bg:nextBg(),tip:Math.floor(Math.random()*I18N.ru.tips.length),tn:Math.floor(Math.random()*I18N.ru.nt.length),nx:{n:nx.n,m:nx.m,name:nx.name,nameEn:nx.nameEn,w:nx.w,e:nx.e,light:nx.light,r:nx.r,timed:isTimedExercise(nx)},set,k:0,fact:factRef.current=(factRef.current+1)%I18N.ru.waterFacts.length,drank:false})};
+  const startRest=(nx0,small,set)=>{const nx=effE(nx0);unlockAudio();const g=GOALS[goalOf(S)];setNow(Date.now());setRest({end:Date.now()+1000*(small?Math.min(60,g[0]):g[0]),qi:nextQuote(),bg:nextBg(),tip:Math.floor(Math.random()*I18N.ru.tips.length),tn:Math.floor(Math.random()*I18N.ru.nt.length),nx:{id:nx.id,n:nx.n,m:nx.m,name:nx.name,nameEn:nx.nameEn,w:nx.w,e:nx.e,light:nx.light,r:nx.r,timed:isTimedExercise(nx)},set,k:0,fact:factRef.current=(factRef.current+1)%I18N.ru.waterFacts.length,drank:false})};
   const finishEx=(i,over)=>{const e=over||q.ex[i];if(e.fin||e.done==null||S.dayDone)return;
     const rec=q.type==='recovery'||e.light,v=rec?evalL(e):evalEx(e,S.inv,S),a=addXp(S,v.xp),stats={...S.stats},prog={...S.prog};
-    const exerciseStats={...S.exerciseStats};
-    if(rec){stats.end=fmt(stats.end+v.en);exerciseStats[e.n]={...exerciseStats[e.n],lastSets:ssOf(e),lastW:e.w,lastUnit:isTimedExercise(e)?'sec':'reps',lastTs:Date.now()}}else{stats[e.st]=fmt(stats[e.st]+v.sg);prog[e.n]={w:v.w,r:v.r,swap:v.swp,...secOf(e)};exerciseStats[e.n]=rpeStat(e)}
+    const exerciseStats={...S.exerciseStats},exerciseProfile={...S.exerciseProfile};
+    if(rec){stats.end=fmt(stats.end+v.en);exerciseStats[e.n]={...exerciseStats[e.n],lastSets:ssOf(e),lastW:e.w,lastUnit:isTimedExercise(e)?'sec':'reps',lastTs:Date.now()}}else{stats[e.st]=fmt(stats[e.st]+v.sg);recAll(S,e,v,prog,exerciseStats,exerciseProfile)}
     const q2={...q,ex:q.ex.map((x,k)=>k!==i?x:{...e,fin:true,xpv:v.xp,rm:v.m,ok:!!v.ok,sw:!!v.sw})},left=q2.ex.filter(x=>!x.fin);
-    up({...a,stats,prog,exerciseStats,quest:q2});say(t('sys')+t('say_exDone',{x:qName(e),xp:v.xp}));
+    up({...a,stats,prog,exerciseStats,exerciseProfile,quest:q2});say(t('sys')+t('say_exDone',{x:qName(e),xp:v.xp}));
     if(left.length){const nx=left[0];startRest(nx,rec||['arms','core'].includes(e.m)||e.n==='db_lateral_raise')}
-    else finish({...S,...a,stats,prog,exerciseStats,quest:q2},q2)};
+    else finish({...S,...a,stats,prog,exerciseStats,exerciseProfile,quest:q2},q2)};
   // draft value of a set; it counts only after Confirm
   const draftOf=(e,j)=>e.draft?.[j]??ssOf(e)[j]??e.r;
   const setDraft=(i,j,v)=>up({quest:{...q,ex:q.ex.map((e,k)=>{if(k!==i)return e;const a=Array.from({length:e.s},(_,n)=>e.draft?.[n]??null);a[j]=v;return {...e,draft:a}})}});
   const confirmSet=(i,j)=>{const e=q.ex[i];if(e.fin||S.dayDone)return;unlockAudio();
     const val=Math.max(0,Math.min(999,Math.floor(+draftOf(e,j))||0)),a=ssOf(e);a[j]=val;
     const draft=Array.from({length:e.s},(_,n)=>e.draft?.[n]??null);draft[j]=null;
-    const e2={...e,sets:a,draft,done:a.reduce((p,x)=>p+(x||0),0)},next=a.findIndex(x=>x==null);
+    const stv=e.vr?(()=>{const z=[...(e.setTargets||Array(e.s).fill(null))];z[j]=e.setTargets?.[j]||{w:e.w,r:e.r,n:e.vr.n,e:e.vr.e};return z})():e.setTargets,e2={...e,sets:a,draft,done:a.reduce((p,x)=>p+(x||0),0),...(e.vr?{setTargets:stv}:{})},next=a.findIndex(x=>x==null);
     if(next<0){finishEx(i,e2);return}
     up({quest:{...q,ex:q.ex.map((x,k)=>k===i?e2:x)},exerciseStats:{...S.exerciseStats,[e.n]:{...S.exerciseStats[e.n],lastSets:a,lastW:e.w,lastUnit:isTimedExercise(e)?'sec':'reps',lastTs:Date.now()}}});
     startRest(e2,q.type==='recovery'||e.light||['arms','core'].includes(e.m),{n:next+1,of:e.s})};
-  const allSets=(i,v)=>up({quest:{...q,ex:q.ex.map((e,k)=>k!==i?e:{...e,sets:Array(e.s).fill(v),draft:null,done:v==null?null:v*e.s})}});
+  const allSets=(i,v)=>up({quest:{...q,ex:q.ex.map((e,k)=>{if(k!==i)return e;
+    // after a Harder/Easier edit only the unfinished sets are filled, finished ones stay untouched
+    if(v!=null&&(e.setTargets||e.vr)){const s0=ssOf(e),a=s0.map(x=>x??v),st=e.vr?s0.map((x,j)=>e.setTargets?.[j]??(x==null?{w:e.w,r:e.r,n:e.vr.n,e:e.vr.e}:null)):e.setTargets;return {...e,sets:a,draft:null,done:a.reduce((p,x)=>p+(x||0),0),setTargets:st}}
+    return {...e,sets:Array(e.s).fill(v),draft:null,done:v==null?null:v*e.s,...(v==null?{setTargets:null}:{})}})}});
+  // Harder / Easier: change the weight (or the reps at the limit) of the unfinished sets only; finished sets are frozen first
+  const canAdj=e=>{if(!e||e.fin||S.dayDone||q.type==='rest')return false;const f=effE(e);return !isBW(f.e)&&!isTimedExercise(f)&&f.w>0&&ssOf(e).some(v=>v==null)};
+  const adj=(i,dir)=>{const e=q.ex[i];if(!canAdj(e))return null;const ef=effE(e),ss=ssOf(e),nw=stepW(ef,S.inv,dir);let w=e.w,r=e.r,vr=e.vr||null,vn=null;
+    if(dir>0?nw>e.w+1e-9:nw<e.w-1e-9)w=nw;
+    // the weight cannot step: a variation of the same pattern for the unfinished sets, else +-2 reps (never below 4)
+    else{const v=varOf(S,q,ef,e,dir);if(v){vr=v.n===e.n?null:{n:v.n,e:v.e,m:v.m};w=v.w;r=v.r;vn=v}else if(dir>0)r=Math.min(30,e.r+2);else r=Math.max(4,e.r-2)}
+    if(w===e.w&&r===e.r&&!vn){say(t('sys')+t(dir>0?'adj_max':'adj_min'));return null}
+    const frozen=ss.map((v,j)=>e.setTargets?.[j]??(v!=null?{w:e.w,r:e.r,...(e.vr?{n:e.vr.n,e:e.vr.e}:{})}:null)),dn=ss.map((v,j)=>v!=null?j+1:0).filter(Boolean),lab=(x,y,eq,n)=>wLabel(x,eq,n)+' × '+y;
+    const e2={...e,w,r,vr,setTargets:frozen.some(Boolean)?frozen:null};
+    up({quest:{...q,ex:q.ex.map((x,k)=>k===i?e2:x)}});
+    const f=frozen[dn[dn.length-1]-1]||{w:e.w,r:e.r},a=lab(f.w,f.r,f.e||e.e,f.n||e.n),b=vn?lab(w,r,vn.e,vn.n):lab(w,r,ef.e,ef.n);
+    say(t('sys')+(vn?t(dn.length===0?'adj_var_all':dn.length===1?'adj_var_one':'adj_var_many',{n:dn.length===1?dn[0]:dn.join(', '),a,b,v:exName(vn.n)}):dn.length===0?t('adj_all',{b}):dn.length===1?t('adj_one',{n:dn[0],a,b}):t('adj_many',{n:dn.join(', '),b})));
+    return e2};
+  const adjRest=dir=>{const k=q.ex.findIndex(x=>x.id===rest.nx.id),e2=k<0?null:adj(k,dir);if(e2){const f=effE(e2);setRest({...rest,nx:{...rest.nx,n:f.n,e:f.e,w:f.w,r:f.r,name:f.name,nameEn:f.nameEn}})}};
   const wLabel=(w,eq,n)=>w>0?fmt(w)+' '+t('kg')+(eq==='dumbbells'&&!isPinch(n)?t('oneDb'):''):t('bw');
   const ex=(e,i)=>{
-    const d=e.done,P=e.s*e.r,pct=d==null?0:Math.min(100,Math.round(d/P*100)),op=!!open[e.id],ss=ssOf(e),pl=platesFor(e,S.inv),sp=fn=>ev=>{ev.stopPropagation();fn()},en=eqName(e.e).toLowerCase();
+    const d=e.done,P=pOf(e),ef=effE(e),showW=!!(e.setTargets||e.vr)&&(!isTimedExercise(e)),pct=d==null?0:Math.min(100,Math.round(d/P*100)),op=!!open[e.id],ss=ssOf(e),pl=platesFor(ef,S.inv),sp=fn=>ev=>{ev.stopPropagation();fn()},en=eqName(ef.e).toLowerCase();
     return html`<div key=${e.id} data-ex=${e.n} class=${'pn mb-3 '+(e.fin||pct>=100?'ok':d!=null?'pv':'')+(S.dayDone?' opacity-80':'')}>
       <div class="p-3 cursor-pointer" onClick=${()=>setOpen({...open,[e.id]:!op})}>
         <div class="flex justify-between items-start gap-2">
           <div class="min-w-0"><div class="font-bold text-cyan-100">${qName(e)}</div>
-          <div class="text-xs text-slate-400 mt-1">${e.m?mName(e.m)+' · ':''}${eqName(e.e)} · ${wLabel(e.w,e.e,e.n)} · ${e.s} × ${e.r}${isTimedExercise(e)?' '+t('sec_short'):''}</div></div>
+          <div class="text-xs text-slate-400 mt-1">${e.m?mName(e.m)+' · ':''}${eqName(ef.e)} · ${wLabel(e.w,ef.e,ef.n)} · ${e.s} × ${e.r}${isTimedExercise(e)?' '+t('sec_short'):''}</div></div>
           <div class=${'text-lg font-bold '+(pct>=100?'text-emerald-300':pct>0?'text-violet-300':'text-slate-500')}>${pct}%</div></div>
         <div class="flex items-center gap-2 mt-3"><button class="btn btng flex-1 text-xs" data-act="all" disabled=${e.fin||S.dayDone} onClick=${sp(()=>allSets(i,e.r))}>${t('allFull')}</button>${!e.fin&&!S.dayDone&&getExerciseAlternatives(e,S,q).length>0&&html`<button class="btn text-xs" data-act="swap" onClick=${sp(()=>swap(i))}>${t('swap')}</button>`}<span class="text-cyan-300 text-lg" style=${{display:'inline-block',transform:op?'rotate(180deg)':'none',transition:'.2s'}}>▼</span></div></div>
       ${op&&html`<div class="px-3 pb-3 border-t border-slate-700/60 text-xs">
         <div class="text-violet-200 font-bold mt-3 mb-1">${t('h_plates')}</div>
-        <div class="text-slate-300">${pl||(isBW(e.e)?t('noPlates',{eq:en}):t('noPlatesW',{eq:en,w:e.w>0?fmt(e.w)+' '+t('kg'):t('noLoad')}))}</div>
-        <div class="text-violet-200 font-bold mt-3 mb-1">${t('h_muscles')}</div><${Mus} e=${e}/>
+        <div class="text-slate-300">${pl||(isBW(ef.e)?t('noPlates',{eq:en}):t('noPlatesW',{eq:en,w:e.w>0?fmt(e.w)+' '+t('kg'):t('noLoad')}))}</div>
+        <div class="text-violet-200 font-bold mt-3 mb-1">${t('h_muscles')}</div><${Mus} e=${ef}/>
         <div class="text-violet-200 font-bold mt-3 mb-1">${t('h_tech')}</div>
-        <ol class="text-slate-300 list-decimal pl-4 space-y-1">${insOf(e).map((s,k)=>html`<li key=${k}>${s}</li>`)}</ol>
+        <ol class="text-slate-300 list-decimal pl-4 space-y-1">${insOf(ef).map((s,k)=>html`<li key=${k}>${s}</li>`)}</ol>
         ${q.split==='ai'&&(()=>{const d=techOf(e),u=tui[e.n]||{},shown=u.open&&(d||u.base);return html`<div class="mt-2">
           <button class=${'btn text-xs '+(shown?'btnp':'')} data-act="tech" aria-expanded=${!!shown} onClick=${sp(()=>d||u.base?showTech(e.n,{open:!u.open}):loadTech(e))}>📖 ${t('tech_btn')} ${shown?'▲':'▼'}</button>
           ${shown&&(d?html`<${TechView} d=${d} onRefresh=${sp(()=>loadTech(e))}/>`:html`<div class="pn pv p-2 mt-2 text-slate-200" data-tech-base><ol class="list-decimal pl-4 space-y-1">${insOf({n:e.n,e:e.e,m:e.m}).map((s,k)=>html`<li key=${k}>${s}</li>`)}</ol><button class="btn text-xs mt-2" data-act="tech-refresh" onClick=${sp(()=>loadTech(e))}>↻ ${t('tech_refresh')}</button></div>`)}</div>`})()}
-        <div class="text-violet-200 font-bold mt-3 mb-2">${t('h_sets')}</div><div class=${e.fin||S.dayDone?'opacity-60 pointer-events-none':''}>
-        ${ss.map((v,j)=>{const dv=draftOf(e,j),u=t(isTimedExercise(e)?'sec_short':'reps_short'),st=isTimedExercise(e)?5:1,fixed=v!=null&&e.draft?.[j]==null;return html`<div key=${j} data-set=${j} class="mb-3"><div class="flex justify-between text-slate-300 mb-1"><span>${t('setN',{n:j+1})}</span><span class=${v==null?'text-slate-500':'text-emerald-300'}>${v==null?'—':'✓ '+v} / ${e.r} ${u}</span></div>
+        <div class="text-violet-200 font-bold mt-3 mb-2">${t('h_sets')}</div>${canAdj(e)&&html`<div class="mb-3" data-adj><div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="adj-down" onClick=${sp(()=>adj(i,-1))}>${t('adj_down')}</button><button class="btn text-xs" data-act="adj-up" onClick=${sp(()=>adj(i,1))}>${t('adj_up')}</button></div><div class="text-[10px] text-slate-500 mt-1">${t('adj_note')}</div></div>`}<div class=${e.fin||S.dayDone?'opacity-60 pointer-events-none':''}>
+        ${ss.map((v,j)=>{const dv=draftOf(e,j),u=t(isTimedExercise(e)?'sec_short':'reps_short'),st=isTimedExercise(e)?5:1,fixed=v!=null&&e.draft?.[j]==null;return html`<div key=${j} data-set=${j} class="mb-3"><div class="flex justify-between text-slate-300 mb-1"><span>${t('setN',{n:j+1})}${showW&&html` <span class="text-slate-400" data-set-w>· ${wLabel(tw(e,j),setN(e,j)===e.n?e.e:(e.setTargets?.[j]?.e||e.vr?.e||e.e),setN(e,j))}</span>`}${setN(e,j)!==e.n&&html` <span class="ml-1 px-1.5 py-0.5 rounded-full border border-violet-400/60 text-[10px] text-violet-200" data-set-var=${setN(e,j)}>↻ ${t('adj_badge',{x:exName(setN(e,j))})}</span>`}</span><span class=${v==null?'text-slate-500':'text-emerald-300'}>${v==null?'—':'✓ '+v} / ${tr(e,j)} ${u}</span></div>
           <div class="flex items-center gap-2"><button class="btn" data-act="minus" onClick=${sp(()=>setDraft(i,j,Math.max(0,(+dv||0)-st)))}><${Ic} n="minus" c="w-4 h-4"/></button>
           <input inputmode="numeric" data-reps aria-label=${u} class="!w-14 !px-1 text-center shrink-0" value=${dv} onClick=${ev=>ev.stopPropagation()} onInput=${ev=>setDraft(i,j,ev.target.value.replace(/\D/g,'').slice(0,3))}/>
           <button class="btn" data-act="plus" onClick=${sp(()=>setDraft(i,j,Math.min(999,(+dv||0)+st)))}><${Ic} n="plus" c="w-4 h-4"/></button>
@@ -1969,7 +2313,9 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
         </div>${e.fin?html`<div class="text-emerald-300 mt-2">${t('done100',{xp:e.xpv,m:msg(e.rm)})}</div>`:S.dayDone?null:html`<div class="flex gap-2 mt-1">${d!=null&&html`<button class="btn text-xs" onClick=${sp(()=>allSets(i,null))}>${t('resetBtn')}</button>`}<button class="btn btng flex-1 text-xs" data-act="finish" disabled=${d==null} onClick=${sp(()=>finishEx(i))}>${t('finishEx')}</button></div>`}</div>`}
       ${!e.light&&(e.fin||(d!=null&&(S.dayDone||ss.every(v=>v!=null))))&&html`<div class="px-3 pb-3" data-rpe><div class="text-[10px] text-slate-400 mb-1">${t('rpe_q')}</div><div class="grid grid-cols-3 gap-1">${['easy','ok','max'].map(v=>html`<button key=${v} data-v=${v} aria-pressed=${e.rpe===v} class=${'btn !px-1 text-[11px] '+(e.rpe===v?'btnp':'')} onClick=${()=>setRpe(i,v)}>${t('rpe_'+v)}</button>`)}</div></div>`}</div>`;
   };
-  const restPl=rest&&platesFor(rest.nx,S.inv);
+  // XP of exercises that are marked but not finished yet: paid out when the exercise or the quest is finished
+  const pend=S.dayDone?0:q.ex.reduce((a,e)=>a+(!e.fin&&e.done!=null?(q.type==='recovery'||e.light?evalL(e):evalEx(e,S.inv,S)).xp:0),0);
+  const restPl=rest&&platesFor(rest.nx,S.inv),restE=rest&&rest.nx.id?q.ex.find(x=>x.id===rest.nx.id):null;
   return html`<div>
     ${tm&&html`<${TechModal} m=${tm} onClose=${closeTech} onRetry=${()=>loadTech(tm.e)} onBase=${()=>{showTech(tm.e.n,{open:true,base:true});closeTech()}}/>`}
     ${rest&&html`<div id="rest" class="fixed inset-0 z-50 flex items-center justify-center p-4" style=${{background:'rgba(2,4,12,.85)'}}><div class="pn pv max-w-md w-full p-4 max-h-full overflow-y-auto">
@@ -1977,24 +2323,26 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
       <div class="pn p-3 mb-3"><div class="text-[11px] text-cyan-300 font-bold tracking-widest">${t('rest_f1')}</div>
       <div class="text-center text-5xl font-black glow my-3">${rl>0?Math.floor(rl/60)+':'+String(rl%60).padStart(2,'0'):t('ready')}</div>
       <div class="grid grid-cols-2 gap-2 mb-3"><button class="btn !px-1 whitespace-nowrap" onClick=${()=>setRest({...rest,end:Math.max(rest.end,Date.now())+30000})}>${t('plus30')}</button><button class="btn btnp !px-1 whitespace-nowrap" data-act="skip" onClick=${()=>setRest(null)}>${t(rl>0?'skipRest':'toNext')}</button></div>
-      <div class="text-xs text-slate-200 mb-2">${t('rest_tip')}${D().tips[rest.tip]}</div><div class="pn pv p-2 text-xs text-slate-200"><div class="text-[10px] text-slate-400">${rest.set?t('nextSet',{n:rest.set.n,of:rest.set.of}):t('nextEx')}</div><div class="font-bold text-cyan-100">${qName(rest.nx)}</div><div class="text-slate-300">${t('targetW')}${wLabel(rest.nx.w,rest.nx.e,rest.nx.n)}</div>${isTimedExercise(rest.nx)&&html`<div class="text-slate-300">${t('targetT',{r:rest.nx.r})}</div>`}${restPl&&html`<div class="text-slate-400 mt-1">${t('loadNow')}${restPl}</div>`}</div></div>
+      <div class="text-xs text-slate-200 mb-2">${t('rest_tip')}${D().tips[rest.tip]}</div><div class="pn pv p-2 text-xs text-slate-200"><div class="text-[10px] text-slate-400">${rest.set?t('nextSet',{n:rest.set.n,of:rest.set.of}):t('nextEx')}</div><div class="font-bold text-cyan-100">${qName(rest.nx)}</div><div class="text-slate-300">${t('targetW')}${wLabel(rest.nx.w,rest.nx.e,rest.nx.n)}</div>${isTimedExercise(rest.nx)&&html`<div class="text-slate-300">${t('targetT',{r:rest.nx.r})}</div>`}${restPl&&html`<div class="text-slate-400 mt-1" data-rest-plates>${t('loadNow')}${restPl}</div>`}${canAdj(restE)&&html`<div data-adj-rest class="mt-2"><div class="text-slate-300 mb-1" data-rest-tgt>${t('adj_tgt',{x:wLabel(rest.nx.w,rest.nx.e,rest.nx.n)+' × '+rest.nx.r})}</div><div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="rest-adj-down" onClick=${()=>adjRest(-1)}>${t('adj_down')}</button><button class="btn text-xs" data-act="rest-adj-up" onClick=${()=>adjRest(1)}>${t('adj_up')}</button></div></div>`}</div></div>
       <div class="pn p-3 mb-3" id="water"><div class="flex justify-between items-center gap-2 mb-1"><span class="text-[10px] text-cyan-300 font-bold tracking-widest">${t('w_title')}</span><${SoundBtn} S=${S} up=${up}/></div><div class="text-xs text-slate-200 mb-2">${t('w_remind')}</div>
       <button type="button" data-act="drink" aria-pressed=${rest.drank} class=${'btn w-full text-xs '+(rest.drank?'btng':'')} onClick=${drink}>${rest.drank?'☑':'☐'} ${t('w_drank')}</button><div class="text-[10px] text-slate-400 mt-1">${t('w_count',{n:water})}</div><div class="text-[11px] text-slate-400 mt-1">💧 ${D().waterFacts[rest.fact]}</div></div>
       <div class="pn pv p-3"><div class="flex justify-between gap-2 text-[10px] mb-1"><span class="text-violet-200 font-bold tracking-widest">${t('rest_f2')}</span><span class="text-slate-500 shrink-0 whitespace-nowrap">${t('every10')}</span></div><div class="h-1 rounded bg-slate-800 overflow-hidden mb-2"><div key=${rest.k} class="h-full" style=${{background:'linear-gradient(90deg,#22d3ee,#a78bfa)',animation:'qb 10s linear forwards'}}></div></div><${Sensei} i=${rest.qi} bg=${rest.bg}/></div>
       <div class="pn p-3 mt-3"><div class="text-[10px] text-emerald-300 font-bold tracking-widest mb-1">${t('rest_f3')}</div><div class="text-xs text-slate-200 space-y-1">${[...(q.nutrition&&q.lang===LANG?[q.nutrition]:[]),...nutri(S,rest.tn||0)].map((x,k)=>html`<div key=${k}>• ${x}</div>`)}</div></div></div></div>`}
+    ${!S.calibDismissed&&S.history.length<3&&html`<div class="pn pv p-3 mb-4 text-xs flex gap-2 items-start" id="calib-hint"><div class="flex-1"><span class="font-bold text-violet-200">${t('sys')}</span>${t('calib_hint')}</div><button class="text-slate-300 text-base leading-none px-1" data-act="calib-close" aria-label=${t('close')} onClick=${()=>up({calibDismissed:true})}>✕</button></div>`}
     <div class="pn p-4 mb-4">
       <div class="flex justify-end -mt-2 -mr-1 mb-1"><${LangSw} lang=${S.lang} up=${up} sm=${true}/></div>
       <div class="flex items-center gap-4">
         <div class="pn pv w-16 h-16 flex flex-col items-center justify-center"><div class="text-[10px] text-violet-300">${t('rank')}</div><div class="text-3xl font-black glow" data-rank>${RANKS[S.rank]}</div></div>
         <div class="flex-1"><div class="text-xs text-slate-400">${t('player',{n:(S.name||'').trim()||t('hunter')})}</div><div class="font-bold text-lg glow">${t('level',{n:S.level})}</div>${S.cls&&html`<div class="text-xs text-violet-300 font-bold" data-class>${clsTitle(S)}</div>`}
-          <div class="h-2 mt-2 rounded bg-slate-800 overflow-hidden"><div class="h-full" style=${{width:(S.xp/need*100)+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)',boxShadow:'0 0 8px #22d3ee'}}></div></div>
-          <div class="text-[11px] text-slate-400 mt-1">${S.xp} / ${need} XP</div></div>
+          <div class="h-2 mt-2 rounded bg-slate-800 overflow-hidden relative"><div class="h-full absolute left-0 top-0" data-xp-preview style=${{width:(Math.min(need,S.xp+pend)/need*100)+'%',background:'rgba(167,139,250,.4)'}}></div><div class="h-full absolute left-0 top-0" data-xp-bar style=${{width:(S.xp/need*100)+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)',boxShadow:'0 0 8px #22d3ee'}}></div></div>
+          <div class="text-[11px] text-slate-400 mt-1">${S.xp} / ${need} XP${pend>0&&html` <span class="text-violet-300 font-bold" data-xp-pending>${t('xp_pending',{n:pend})}</span>`}</div></div>
       </div>
       <div class="grid grid-cols-3 gap-2 mt-4 text-center">
         ${STN.map(k=>html`<div key=${k} class="pn p-2"><div class="text-[10px] text-slate-400">${t('st_'+k)}</div><div class="text-xl font-bold text-cyan-200">${Math.floor(S.stats[k])}</div></div>`)}
       </div></div>
     <${Exam} S=${S} up=${up} say=${say}/><${RankUp} S=${S} up=${up}/>
     <${Daily} S=${S} up=${up} say=${say}/>
+    ${weekDue&&html`<div class='pn pv mb-4 p-3 text-xs' id='weekly-banner'><div class='text-violet-100 mb-2' data-weekly-due>${t('sys')}${t('wa_due')}</div><div class='grid grid-cols-2 gap-2'><button class='btn btnp' data-act='weekly-go' onClick=${onWeekly}>${t('wa_go')}</button><button class='btn' data-act='weekly-later' onClick=${()=>up({weeklyLaterUntil:Date.now()+DAY_MS})}>${t('wa_later')}</button></div></div>`}
     ${due&&html`<div class='pn pv mb-4 p-3 text-xs'><div class='text-violet-100 mb-2'>${t('sys')}${t('due')}</div><button class='btn btnp w-full' onClick=${goScan}>${t('toScanner')}</button></div>`}
     <div class='pn pv p-3 mb-4'>
       <div class='flex justify-between items-center mb-2 gap-2'><div><div class='text-[10px] text-slate-400'>${t('day',{n:S.day})}</div><div class='font-bold text-violet-200 text-sm'>${t('tn_'+q.type)}</div></div>
@@ -2021,8 +2369,22 @@ function Quest({S,up,say,setMode,nextDay,goScan}){
 
 function Scanner({S,up,say}){
   const [wk,setWk]=useState(null),last=S.meas[S.meas.length-1],prev=S.meas[S.meas.length-2],first=S.meas[0];
-  const [f,setF]=useState(()=>Object.fromEntries([...MF,'hp'].map(k=>[k,String(last[k]??'')])));
-  const [ageTxt,setAgeTxt]=useState(S.age?String(S.age):'');
+  const [f,setF]=useState(()=>Object.fromEntries([...MF,'hp'].map(k=>[k,String(last[k]??'')]))),[ed,setEd]=useState(null);
+  // editing of an old record: dates are kept as dd.mm.yyyy, the history is re-sorted, the newest record drives the profile
+  const fillF=m=>setF(Object.fromEntries([...MF,'hp'].map(k=>[k,String(m[k]??'')])));
+  const openEd=i=>{const m=S.meas[i];setEd({i,f:{d:isoOf(m.d)||today(),...Object.fromEntries([...MF,'hp'].map(k=>[k,String(m[k]??'')]))},del:false,err:''})};
+  const setEf=(k,v)=>setEd(e=>({...e,f:{...e.f,[k]:v},err:''}));
+  const commit=(list,wasNewest,keep)=>{const o=list.map((x,k)=>({x,k,s:pdate(x.d)})).sort((a,b)=>((Number.isFinite(a.s)?a.s:-Infinity)-(Number.isFinite(b.s)?b.s:-Infinity))||a.k-b.k),sorted=o.map(z=>z.x),nw=sorted[sorted.length-1],p={meas:sorted};
+    if(wasNewest||(keep&&nw===keep)){const s=pdate(nw.d);if(Number.isFinite(s))p.lastMeasTs=Math.min(Date.now(),s);fillF(nw)}
+    up(p);setEd(null);setWk(null)};
+  const saveEd=()=>{const m={...S.meas[ed.i]},g=k=>parseFloat(String(ed.f[k]).replace(',','.'));
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(ed.f.d)||ed.f.d>today()){setEd({...ed,err:t('sc_ed_baddate')});return}
+    m.d=ruOf(ed.f.d);
+    for(const k of MF){const v=g(k);if(!(v>0)&&(k==='h'||k==='w')){setEd({...ed,err:t('sc_bad')});return}m[k]=v>0?v:null}
+    if(S.sex==='f'){const hp=g('hp');if(hp>0)m.hp=hp;else delete m.hp}
+    commit(S.meas.map((x,k)=>k===ed.i?m:x),ed.i===S.meas.length-1,m);say(t('sys')+t('sc_edited'))};
+  const delEd=()=>{if(S.meas.length<2)return;commit(S.meas.filter((_,k)=>k!==ed.i),ed.i===S.meas.length-1,null);say(t('sys')+t('sc_deleted'))};
+  const [ageTxt,setAgeTxt]=useState(S.age?String(S.age):''),[firstView]=useState(!S.scanSeen);useEffect(()=>{if(!S.scanSeen)up({scanSeen:true})},[]);
   // a new profile makes cached technique stale; level and injuries also rebuild an untouched quest
   const setProf=p=>{const q=S.quest,rebuild='fitness' in p||'injuries' in p,fresh=rebuild&&q&&q.type!=='rest'&&!S.dayDone&&q.ex.every(e=>e.done==null&&!e.fin);
     up({...p,techCache:{},...('injuries' in p&&S.exam?{exam:makeExam({...S,...p})}:{}),quest:fresh?build({...S,...p},S.type):{...q,ex:q.ex.map(({detailedTech,...e})=>e)},...(fresh?{aiPending:true}:{})});if(rebuild)say(t('sys')+t(fresh?'pf_rebuilt':'sc_later'))};
@@ -2032,12 +2394,12 @@ function Scanner({S,up,say}){
   const good={w:-1,t:-1,c:1,b:1,th:1,h:0};
   const save=()=>{
     const m={d:new Date().toLocaleDateString('ru-RU')};
-    for(const k of MF){const v=parseFloat(String(f[k]).replace(',','.'));if(!(v>0)){say(t('sys')+t('sc_bad'));return}m[k]=v}
+    for(const k of MF){const v=parseFloat(String(f[k]).replace(',','.'));if(!(v>0)&&(k==='h'||k==='w')){say(t('sys')+t('sc_bad'));return}m[k]=v>0?v:null}
     const hp=parseFloat(String(f.hp).replace(',','.'));if(S.sex==='f'&&hp>0)m.hp=hp;
     if(last)setWk([last,m]);up({meas:[...S.meas,m],lastMeasTs:Date.now(),lastMeasDay:S.day});say(t('sys')+t('sc_saved'));
   };
   const setGoal=k=>{const q=S.quest,fresh=q&&q.type!=='rest'&&!S.dayDone&&q.ex.every(e=>e.done==null&&!e.fin);up(fresh?{goal:k,aiPending:true,quest:build({...S,goal:k},S.type)}:{goal:k});say(t('sys')+t('sc_goal',{g:t('g_'+k)})+t(fresh?'sc_rebuilt':'sc_later'))};
-  const dl=(k,a,b)=>{if(!a)return null;const d=fmt(b[k]-a[k]);if(d===0)return html`<span class="text-slate-500">±0</span>`;
+  const dl=(k,a,b)=>{if(!a||!(a[k]>0)||!(b[k]>0))return null;const d=fmt(b[k]-a[k]);if(d===0)return html`<span class="text-slate-500">±0</span>`;
     const g=good[k]===0?0:(d*good[k]>0?1:-1);
     return html`<span class=${g>0?'text-emerald-300':g<0?'text-rose-300':'text-cyan-300'}>${d>0?'+':''}${d}</span>`};
   const b=bmi(last),body=MF.filter(k=>k!=='h'&&k!=='n');
@@ -2050,22 +2412,34 @@ function Scanner({S,up,say}){
       <div class="text-xs text-slate-400 mb-1">${t('pf_level')}</div><div class="grid grid-cols-3 gap-1">${LEVELS.map(k=>chip(S.fitness===k,t('pf_'+k),['data-fit',k],()=>setProf({fitness:k})))}</div><div class="text-[11px] text-slate-500 mt-1 mb-3">${t('pf_note_'+S.fitness)}</div>
       <div class="text-xs text-slate-400 mb-1">${t('pf_inj')}</div><div class="grid grid-cols-2 gap-1">${INJURIES.map(k=>chip(S.injuries.includes(k),t('inj_'+k),['data-injury',k],()=>setProf({injuries:S.injuries.includes(k)?S.injuries.filter(x=>x!==k):[...S.injuries,k]})))}</div></div>
     ${wk&&html`<${WkBox} w=${weekly(wk[0],wk[1])}/>`}
+    <details class='pn pv p-3 mb-4 text-xs' id='why-meas' open=${firstView}><summary class='cursor-pointer text-cyan-200 font-bold'>${t('sc_why_title')}</summary><div class='mt-2 text-slate-300'>${t('sc_why')}</div></details>
+    <div class='pn p-3 mb-4 text-xs text-slate-300' id='meas-cycle'>${t('sc_cycle')}</div>
     <details class='pn p-3 mb-4 text-xs'><summary class='cursor-pointer text-cyan-200 font-bold'>${t('sc_how')}</summary><div class='mt-2 space-y-2 text-slate-300'>${MF.slice(1).map(k=>html`<div key=${k}><span class='text-violet-200'>${t('mf_'+k)}:</span> ${t('mfh_'+k)}</div>`)}</div></details>
     <div class="pn p-4 mb-4 flex items-center justify-between">
       <div><div class="text-xs text-slate-400">${t('bmi')}</div><div class="text-3xl font-black glow">${b.toFixed(1)}</div></div>
       <div class="text-right"><div class="text-sm text-violet-200">${bmiCat(b)}</div><div class="text-xs text-slate-400">${t('vsPrev')}${prev?dl('w',prev,last):'—'} ${t('kg')}</div></div></div>
     <div class="pn pv p-4 mb-4"><div class="text-xs text-violet-200 mb-3">${t('sc_new')}</div>
-      <div class="grid grid-cols-2 gap-3">${MF.map(k=>html`<label key=${k} class="text-xs text-slate-400">${t('mf_'+k)}, ${unit(k)}<input inputmode="decimal" value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/>${k==='n'&&html`<span class="text-[10px] text-slate-500 block mt-1">${t('mfh_n')}</span>`}</label>`)}
+      <div class="grid grid-cols-2 gap-3">${MF.map(k=>html`<label key=${k} class="text-xs text-slate-400">${t('mf_'+k)}, ${unit(k)}${!['h','w'].includes(k)&&html` <span class="text-slate-500">(${t('optional')})</span>`}<input inputmode="decimal" value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/>${k==='n'&&html`<span class="text-[10px] text-slate-500 block mt-1">${t('mfh_n')}</span>`}</label>`)}
         ${S.sex==='f'&&html`<label class="text-xs text-slate-400">${t('mf_hp')}, ${unit('hp')}<input inputmode="decimal" data-hips value=${f.hp} onInput=${e=>setF({...f,hp:e.target.value})}/><span class="text-[10px] text-slate-500 block mt-1">${t('mfh_hp')}</span></label>`}</div>
       <button class="btn btnp w-full mt-4" data-act="save-meas" onClick=${save}>${t('sc_save')}</button><${Anthro} v=${f}/></div>
     <div class="pn p-4 mb-4"><div class="text-xs text-cyan-200 mb-3 flex items-center gap-2"><${Ic} n="up" c="w-4 h-4"/>${t('sc_progress')}</div>
-      ${body.map(k=>{const d=fmt(last[k]-first[k]),p=Math.min(100,Math.abs(d)/first[k]*100*8);
-        return html`<div key=${k} class="mb-2"><div class="flex justify-between text-xs"><span>${t('mf_'+k)}</span><span>${last[k]} ${unit(k)} (${dl(k,first,last)})</span></div>
+      ${body.map(k=>{const a=S.meas.find(m=>m[k]>0),z=[...S.meas].reverse().find(m=>m[k]>0);if(!a||!z)return html`<div key=${k} class="mb-2 flex justify-between text-xs text-slate-500"><span>${t('mf_'+k)}</span><span>—</span></div>`;
+        const d=fmt(z[k]-a[k]),p=Math.min(100,Math.abs(d)/a[k]*100*8);
+        return html`<div key=${k} class="mb-2"><div class="flex justify-between text-xs"><span>${t('mf_'+k)}</span><span>${z[k]} ${unit(k)} (${dl(k,a,z)||'±0'})</span></div>
         <div class="h-1.5 rounded bg-slate-800 mt-1"><div class="h-full rounded" style=${{width:Math.max(4,p)+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)'}}></div></div></div>`})}</div>
     <div class="text-xs text-slate-400 mb-2">${t('history')}</div>
-    ${S.meas.slice().reverse().map((m,i,arr)=>{const p=arr[i+1];return html`<div key=${m.d+i} class="pn p-3 mb-2 text-xs">
-      <div class="flex justify-between mb-1 text-cyan-200"><span>${m.d}</span><span>${t('bmi')} ${bmi(m).toFixed(1)}</span></div>
-      <div class="grid grid-cols-3 gap-1">${body.map(k=>html`<div key=${k}>${t('mf_'+k)}: ${m[k]} ${p&&dl(k,p,m)}</div>`)}</div></div>`})}
+    ${S.meas.map((m,ix)=>[m,ix]).reverse().map(([m,ix],i,arr)=>{const p=arr[i+1]&&arr[i+1][0],a=anthro(m);return html`<div key=${m.d+ix} data-meas=${ix} class="pn p-3 mb-2 text-xs">
+      <div class="flex justify-between items-center gap-2 mb-1 text-cyan-200"><span data-meas-d>${m.d}</span><span class="min-w-0 text-right"><span data-meas-bmi>${t('bmi')} ${bmi(m).toFixed(1)}</span> · <span data-meas-bf>${t('sc_bf')} ${Number.isFinite(a.bf)?(a.est?'≈ ':'')+a.bf.toFixed(1)+'%':'—'}</span></span><button class="btn !px-2 !py-0.5 text-[11px] shrink-0" data-act="meas-edit" aria-label=${t('sc_edit')} onClick=${()=>openEd(ix)}>✎ ${t('sc_edit')}</button></div>
+      <div class="grid grid-cols-3 gap-1">${body.map(k=>html`<div key=${k}>${t('mf_'+k)}: ${m[k]>0?m[k]:'—'} ${p&&dl(k,p,m)}</div>`)}</div></div>`})}
+    ${ed&&html`<div id="meas-edit" role="dialog" aria-modal="true" class="fixed inset-0 z-[75] flex items-center justify-center p-4" style=${{background:'rgba(2,4,12,.92)'}}><div class="pn pv max-w-md w-full p-4 max-h-full overflow-y-auto">
+      <div class="font-bold text-violet-200 text-sm mb-3">${t('sys')}${t('sc_ed_title')}</div>
+      <div class="grid grid-cols-2 gap-3"><label class="text-xs text-slate-400 col-span-2">${t('sc_ed_date')}<input type="date" data-ed="d" max=${today()} value=${ed.f.d} onInput=${e=>setEf('d',e.target.value)}/></label>
+        ${MF.map(k=>html`<label key=${k} class="text-xs text-slate-400">${t('mf_'+k)}, ${unit(k)}<input inputmode="decimal" data-ed=${k} value=${ed.f[k]} onInput=${e=>setEf(k,e.target.value)}/></label>`)}
+        ${S.sex==='f'&&html`<label class="text-xs text-slate-400">${t('mf_hp')}, ${unit('hp')}<input inputmode="decimal" data-ed="hp" value=${ed.f.hp} onInput=${e=>setEf('hp',e.target.value)}/></label>`}</div>
+      ${ed.err&&html`<div class="text-rose-300 text-xs mt-2" data-ed-err>${ed.err}</div>`}
+      ${ed.del?html`<div class="text-xs text-rose-200 mt-3">${t('sc_ed_del_ask')}</div><div class="grid grid-cols-2 gap-2 mt-2"><button class="btn text-xs" data-act="meas-del-no" onClick=${()=>setEd({...ed,del:false})}>${t('sc_ed_cancel')}</button><button class="btn btnp text-xs" data-act="meas-del-yes" onClick=${delEd}>${t('sc_ed_del_yes')}</button></div>`
+      :html`<div class="grid grid-cols-2 gap-2 mt-4"><button class="btn text-xs" data-act="meas-ed-cancel" onClick=${()=>setEd(null)}>${t('sc_ed_cancel')}</button><button class="btn btnp text-xs" data-act="meas-ed-save" onClick=${saveEd}>${t('sc_ed_save')}</button></div>${S.meas.length>1&&html`<button class="btn w-full text-xs mt-2 text-rose-300" data-act="meas-del" onClick=${()=>setEd({...ed,del:true})}>${t('sc_ed_del')}</button>`}`}
+      <${Anthro} v=${ed.f}/></div></div>`}
   </div>`;
 }
 
@@ -2142,25 +2516,26 @@ function Settings({S,up,busy,genAI,verifyKey,exportData,importData,upd,lc,checkN
 
 function Wizard({base,onDone,lang,up}){
   const [st,setSt]=useState(0),[f,setF]=useState({name:'',h:'',w:'',c:'',t:'',b:'',th:'',n:''}),[inv,setI]=useState(base),[err,setErr]=useState(false);
+  useEffect(()=>{toTop()},[st]);
   const setInv=p=>setI(v=>patchInv(v,p));
   const last=inv.barbell||inv.dumbbells?2:1,num=k=>parseFloat(String(f[k]).replace(',','.'));
   const next=()=>{
-    if(st===0&&MF.some(k=>!(num(k)>0))){setErr(true);return}
+    if(st===0&&!(num('h')>0&&num('w')>0)){setErr(true);return}
     setErr(false);
     if(st<last){setSt(st+1);return}
-    const m={d:new Date().toLocaleDateString('ru-RU')};MF.forEach(k=>{m[k]=num(k)});onDone({m,inv,name:String(f.name||'').trim().slice(0,30)});
+    const m={d:new Date().toLocaleDateString('ru-RU')};MF.forEach(k=>{m[k]=num(k)>0?num(k):null});onDone({m,inv,name:String(f.name||'').trim().slice(0,30)});
   };
   return html`<div class='max-w-md mx-auto px-4 pt-6 pb-10'>
     <div class='flex justify-between items-center gap-2 mb-3'><div class='text-[11px] text-slate-500'>${t('wz_step',{a:st+1,b:last+1})}</div><${LangSw} lang=${lang} up=${up} sm=${true}/></div>
     ${st===0&&html`<div>
       <div class='pn pv p-4 mb-4 text-sm text-violet-100 glow'>${t('sys')}${t('wz_hello')}</div>
-      <label class='text-xs text-slate-400 block mb-3'>${t('set_name')}<input maxLength='30' placeholder=${t('hunter')} value=${f.name} onInput=${e=>setF({...f,name:e.target.value})}/><span class='text-[10px] text-slate-500 block mt-1'>${t('wz_nameHint')}</span></label><div class='grid grid-cols-2 gap-3'>${MF.map(k=>html`<label key=${k} class='text-xs text-slate-400'>${t('mf_'+k)}, ${unit(k)}<input inputmode='decimal' value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/><span class='text-[10px] text-slate-500 block mt-1'>${t('mfh_'+k)}</span></label>`)}</div><${Anthro} v=${f}/></div>`}
+      <label class='text-xs text-slate-400 block mb-3'>${t('set_name')}<input maxLength='30' placeholder=${t('hunter')} value=${f.name} onInput=${e=>setF({...f,name:e.target.value})}/><span class='text-[10px] text-slate-500 block mt-1'>${t('wz_nameHint')}</span></label><div class='grid grid-cols-2 gap-3'>${MF.map(k=>html`<label key=${k} class='text-xs text-slate-400'>${t('mf_'+k)}, ${unit(k)}${!['h','w'].includes(k)&&html` <span class='text-slate-500'>(${t('optional')})</span>`}<input inputmode='decimal' value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/><span class='text-[10px] text-slate-500 block mt-1'>${t('mfh_'+k)}</span></label>`)}</div><div class='text-[11px] text-slate-400 mt-3' id='wz-optional'>${t('wz_optional')}</div><${Anthro} v=${f}/></div>`}
     ${st===1&&html`<${Inventory} S=${{inv}} setInv=${setInv} part='eq'/>`}
     ${st===2&&html`<${Inventory} S=${{inv}} setInv=${setInv} part='plates'/>`}
     ${err&&html`<div class='text-xs text-rose-300 mt-3'>${t('wz_fill')}</div>`}
-    <div class='flex gap-3 mt-5'>${st>0&&html`<button class='btn flex-1' onClick=${()=>setSt(st-1)}>${t('back')}</button>`}<button class='btn btnp flex-1 py-3' data-act="wz-next" onClick=${next}>${t(st<last?'next':'wz_finish')}</button></div></div>`;
+    <div class='flex gap-3 mt-5'>${st>0&&html`<button class='btn flex-1' onClick=${()=>setSt(st-1)}>${t('back')}</button>`}<button class='btn btnp flex-1 py-3' data-act="wz-next" disabled=${st===0&&!(num('h')>0&&num('w')>0)} onClick=${next}>${t(st<last?'next':'wz_finish')}</button></div></div>`;
 }
-function Stats({S,up,goQuest}){
+function Stats({S,up,goQuest,onWeekly}){
   const later=!S.exam&&rankIdx(S.level)>S.rank&&S.examPostponedUntil>Date.now();
   const R=m=>{const l=S.mTrain[m];if(l==null)return 100;const d=S.day-l;return d<=0?35:d===1?65:100};
   const ws=S.meas.map(m=>m.w),lo=Math.min(...ws),hi=Math.max(...ws),dl=S.dayLog,mx=Math.max(1,...dl.map(x=>x.ton));
@@ -2168,6 +2543,9 @@ function Stats({S,up,goQuest}){
   return html`<div>
     <div class='font-bold tracking-widest text-cyan-300 glow mb-3'>${t('stats_title')}</div>
     ${later&&html`<div class='pn pv p-3 mb-4 text-xs flex justify-between items-center gap-2' id='exam-later'><div><div class='text-slate-400'>${t('ex_rank',{r:RANKS[S.rank]})}</div><div class='text-violet-200 font-bold'>${t('ex_later',{d:ddmm(S.examPostponedUntil)})}</div></div><button class='btn btnp text-xs shrink-0' data-act='exam-now' onClick=${()=>{up({examPostponedUntil:null,exam:makeExam(S)});goQuest()}}>${t('ex_now')}</button></div>`}
+    <div class='pn pv p-4 mb-4' id='weekly-box'><button class='btn btnp w-full' data-act='weekly-open' onClick=${onWeekly}>${t('wa_btn')}</button>
+      <div class='text-xs text-cyan-200 mt-3 mb-2'>${t('wa_list')}</div>
+      ${(S.weeklyReports||[]).length?S.weeklyReports.map(r=>{const rep=r.source==='local'&&r.stats?localWeekly(r.stats,LANG):r.report;return html`<details key=${r.ts} class='pn p-2 mb-2 text-xs' data-wa-item><summary class='cursor-pointer text-slate-200'>${new Date(r.ts).toLocaleDateString(locale())} · ${t(r.source==='ai'?'wa_src_ai':'wa_src_local')} — ${rep.headline}</summary><div class='mt-2'><${WeeklyView} r=${rep} st=${r.stats}/></div></details>`}):html`<div class='text-xs text-slate-400'>${t('wa_none')}</div>`}</div>
     <div class='grid grid-cols-3 gap-2 mb-4'>${tile(t('streak'),S.streak)}${tile(t('quests'),S.totalQuests)}${tile(t('tonnage'),Math.round(S.tonnage).toLocaleString(locale()))}</div>
     <div class='pn p-4 mb-4'><div class='text-xs text-cyan-200 mb-3'>${t('readiness',{d:S.day})}</div>
       ${MUS.map(m=>{const p=R(m);return html`<div key=${m} class='mb-2'><div class='flex justify-between text-xs'><span>${mName(m)}</span><span class=${p<100?'text-violet-300':'text-emerald-300'}>${t(p<100?'recovering':'readyM')}: ${p}%</span></div><div class='h-1.5 rounded bg-slate-800 mt-1'><div class='h-full rounded' style=${{width:p+'%',background:p<100?'linear-gradient(90deg,#a78bfa,#22d3ee)':'#34d399'}}></div></div></div>`})}</div>
@@ -2189,14 +2567,14 @@ const untouched=q=>q.ex.every(e=>e.done==null&&!e.fin);
 async function aiQuest(S,signal,onStatus){
   const lang=LANG; // language of the prompt, so of tech and nutrition too
   const ban=S.lastStrDay===S.day-1?S.lastMuscles:[],gk=goalOf(S);
-  const res=await gemini(S.apiKey.trim(),{athlete:athleteOf(S),measurements:S.meas.slice(-2),active_equipment:activeEq(S.inv),limits:{step_kg:S.inv.step,max_barbell_kg:S.inv.maxWeight,max_dumbbell_kg:S.inv.dbMax},biometrics:anthro(S.meas[S.meas.length-1]).ctx,training_goal:t('g_'+gk)+': '+t('gd_'+gk),bench:!!S.inv.bench,barbell_weights_kg:getAchievableWeights('barbell',S.inv),dumbbell_weights_kg:getAchievableWeights('dumbbells',S.inv),machine_weights_kg:{stacks_step_5:getAchievableWeights('lat',S.inv),leg_press_and_calf_step_10:getAchievableWeights('legpress',S.inv)},recent_workouts:S.history.slice(-3).map(h=>({...h,ex:h.ex.map(e=>({...e,n:exName(e.n)}))})),working_weights:Object.fromEntries(Object.entries(S.prog).map(([k,v])=>[exName(k),{w:v.w,r:v.r,unit:v.unit||'reps'}])),rpe_history:Object.fromEntries(Object.entries(S.exerciseStats).filter(([,v])=>v.rpe).map(([k,v])=>[exName(k),{rpe:v.rpe,w:v.w,r:v.r,unit:v.unit||'reps'}])),strength_benchmarks:Object.fromEntries(Object.entries(S.benchmarks).map(([k,v])=>[exName(k),v])),player_class:S.cls,day_type:S.type,yesterday_muscles:ban,last_strength_muscles:S.lastMuscles},signal,onStatus);
+  const res=await gemini(S.apiKey.trim(),{athlete:athleteOf(S),exercise_profile:profileOf(S),plates_kg:S.inv.plates,dumbbell_handle_kg:S.inv.dbHandle,bar_kg:S.inv.barWeight,isolation_caps_kg:isoCaps(S),measurements:S.meas.slice(-2),active_equipment:activeEq(S.inv),limits:{step_kg:S.inv.step,max_barbell_kg:S.inv.maxWeight,max_dumbbell_kg:S.inv.dbMax},biometrics:anthro(S.meas[S.meas.length-1]).ctx,training_goal:t('g_'+gk)+': '+t('gd_'+gk),bench:!!S.inv.bench,barbell_weights_kg:getAchievableWeights('barbell',S.inv),dumbbell_weights_kg:getAchievableWeights('dumbbells',S.inv),machine_weights_kg:{stacks_step_5:getAchievableWeights('lat',S.inv),leg_press_and_calf_step_10:getAchievableWeights('legpress',S.inv)},recent_workouts:S.history.slice(-3).map(h=>({...h,ex:h.ex.map(e=>({...e,n:exName(e.n)}))})),working_weights:Object.fromEntries(Object.entries(S.prog).map(([k,v])=>[exName(k),{w:v.w,r:v.r,unit:v.unit||'reps'}])),rpe_history:Object.fromEntries(Object.entries(S.exerciseStats).filter(([,v])=>v.rpe).map(([k,v])=>[exName(k),{rpe:v.rpe,w:v.w,r:v.r,unit:v.unit||'reps'}])),strength_benchmarks:Object.fromEntries(Object.entries(S.benchmarks).map(([k,v])=>[exName(k),v])),player_class:S.cls,day_type:S.type,yesterday_muscles:ban,last_strength_muscles:S.lastMuscles},signal,onStatus);
   const now=Date.now(),namesOf=x=>[x.name_ru,x.name_en,x.name].filter(v=>typeof v==='string'&&v.trim());
   const muscle=v=>{const m=String(v||'').toLowerCase();return MUS.find(k=>m===k||m===I18N.ru['m_'+k].toLowerCase()||m===I18N.en['m_'+k].toLowerCase())};
   const rec=S.type==='recovery',ex=res.ex.map(x=>({...x,equipment:eqOf(S.inv,x.equipment),muscle:muscle(x.muscle)||'core'})).filter(x=>x.equipment&&namesOf(x).length&&namesOf(x).every(n=>nameOk(S.inv,n))&&(rec||!ban.includes(x.muscle))).map(x=>{const all=namesOf(x),ru=all.find(v=>CYR.test(v)),en=all.find(v=>!CYR.test(v)),id=all.map(v=>libIdOf(v,x.equipment)).find(Boolean)||en||ru,lib=LIB.find(l=>l.n===id),
       tech=normIns(x.tech??x.instructions),
       flag=x.isTimed===true||x.isTimed==='true'||String(x.unit).toLowerCase()==='sec',sec=flag||isTimedExercise({n:id,name:ru,nameEn:en});
     return {n:S.inv.bench?id:FLN[id]||id,e:x.equipment,m:x.muscle,light:rec,st:rec?'end':STN.includes(x.stat)?x.stat:lib?.st||'str',w:clampW({e:x.equipment,w:+x.weight||0},S.inv),
-      s:S.fitness==='beginner'?cl(+x.sets||3,2,3):cl(+x.sets||3,1,6),...(sec?{...TIMED,r:flag?cl(+x.reps||15,5,180):lib?.r||15}:{r:cl(+x.reps||8,3,30)}),...(ru?{name:ru}:{}),...(en?{nameEn:en}:{}),ins:lang==='ru'?tech:null,insEn:lang==='en'?tech:null,done:null}}).filter(y=>allowed(y.n,y.m,S)).slice(0,rec?3:S.fitness==='beginner'?4:5).map((y,i)=>({id:now+i,...y}));
+      s:S.fitness==='beginner'?cl(+x.sets||3,2,3):cl(+x.sets||3,1,6),...(sec?{...TIMED,r:flag?cl(+x.reps||15,5,180):lib?.r||15}:{r:cl(+x.reps||8,3,30)}),...(ru?{name:ru}:{}),...(en?{nameEn:en}:{}),ins:lang==='ru'?tech:null,insEn:lang==='en'?tech:null,done:null}}).map(y=>{const c=capW(y,S,y.w,y.r);return c.w===y.w?y:{...y,w:c.w,r:c.r}}).filter(y=>allowed(y.n,y.m,S)).slice(0,rec?3:S.fitness==='beginner'?4:5).map((y,i)=>({id:now+i,...y}));
   if(ex.length<(rec?2:3))throw new Error(t('err_few'));
   return {model:res.model,quest:{id:now,type:S.type,split:'ai',si:S.splitIdx,lang,nutrition:String(res.nutrition||'').trim().slice(0,240),ex:orderQuest(ex)}};
 }
@@ -2205,6 +2583,7 @@ function App(){
   LANG=S.lang==='en'?'en':'ru';XN=S.xnames||{};WHO={sex:S.sex,age:S.age};
   useEffect(()=>{setS(s=>({...s,...normQuest(s.quest,s.xnames)}))},[S.lang,S.quest.id]);
   useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},[S]);
+  useEffect(()=>{toTop()},[tab]);
   useEffect(()=>{document.documentElement.lang=LANG;document.title=t('appTitle');setToast('');
     const meta=(n,v)=>{const el=document.querySelector('meta[name="'+n+'"]');if(el)el.setAttribute('content',v)};meta('apple-mobile-web-app-title',t('appShort'));meta('claude:search',t('appDesc'))},[S.lang]);
   const say=m=>{setToast(m);clearTimeout(tm.current);tm.current=setTimeout(()=>setToast(''),4200)};
@@ -2250,6 +2629,19 @@ function App(){
       localStorage.setItem(KEY,JSON.stringify(d));const n=load();setS(n);setTab(0);LANG=n.lang;say(t('sys')+t('imported'))}
       catch(e){say(t('sys')+t('importFail',{e:e.message}))}};
     r.onerror=()=>say(t('sys')+t('readFail'));r.readAsText(f)};
+  // weekly progress analysis: AI first, a local engine as the fallback
+  const [wm,setWm]=useState(null),wac=useRef(null);
+  const closeWeekly=()=>{wac.current?.abort();wac.current=null;setWm(null)};
+  const saveWeekly=(source,lang,report,stats)=>up(s=>({weeklyReports:[{ts:Date.now(),source,lang,report,stats},...(s.weeklyReports||[])].slice(0,52),lastWeeklyAnalysisAt:Date.now()}));
+  const runWeekly=async local=>{wac.current?.abort();const ac=new AbortController(),lang=LANG,st=weekStats(S);wac.current=ac;
+    const doLocal=()=>{const rep=localWeekly(st,lang);saveWeekly('local',lang,rep,st);setWm({phase:'ok',rep,src:'local',st})};
+    if(local===true)return doLocal();
+    const fail=err=>{if(wac.current===ac)setWm({phase:'err',err})};
+    if(!S.apiKey.trim())return fail(t('wa_nokey'));
+    if(navigator.onLine===false)return fail(t('tech_offline'));
+    setWm({phase:'load'});
+    try{const rep=await askWeekly(S.apiKey,weekCtx(st,lang),lang,ac.signal);if(wac.current!==ac)return;saveWeekly('ai',lang,rep,st);setWm({phase:'ok',rep,src:'ai',st})}
+    catch(er){if(ac.signal.aborted)return;fail(er.busy?t('wa_busy'):er.timeout?t('ai_timeout'):er instanceof TypeError?t('tech_offline'):t('wa_err',{e:er.message}))}};
   const [ai,setAi]=useState(null),aiRef=useRef(null);
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const toQuest=()=>{setTab(0);setTimeout(()=>window.scrollTo({top:0,behavior:'smooth'}),50)};
@@ -2298,14 +2690,15 @@ function App(){
   const T=[['tab_quest','target'],['tab_scan','scan'],['tab_inv','pack'],['tab_set','cpu'],['tab_stats','chart']];
   return html`<${React.Fragment}><${Pirate}/><div class="max-w-md mx-auto px-4 pt-4 pb-28">
     ${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}
+    ${wm&&html`<${WeeklyModal} m=${wm} onClose=${closeWeekly} onRetry=${()=>runWeekly(false)} onLocal=${()=>runWeekly(true)}/>`}
     ${ai&&html`<${AIProgress} ai=${ai} onCancel=${cancelAI} onRetry=${genAI} onLocal=${localAI} onClose=${()=>setAi(null)}/>`}
     ${toast&&html`<div class="toast fixed left-0 right-0 z-50 px-4" style=${{top:'calc(env(safe-area-inset-top,0px) + '+(boot?92:8)+'px)'}}><div class="pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-violet-100">${toast}</div></div>`}
     ${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}
-    ${tab===0&&html`<${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)}/>`}
+    ${tab===0&&html`<${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)} onWeekly=${()=>runWeekly(false)}/>`}
     ${tab===1&&html`<${Scanner} S=${S} up=${up} say=${say}/>`}
     ${tab===2&&html`<${Inventory} S=${S} setInv=${setInv} mode=${withProf(S).inventoryMode} onMode=${setInvMode}/>`}
     ${tab===3&&html`<${Settings} S=${S} up=${up} busy=${busy} genAI=${genAI} verifyKey=${verifyKey} upd=${upd} lc=${lc} checkNow=${runCheck} applyUpdate=${applyUpdate} exportData=${exportData} importData=${importData} reset=${reset} resetAll=${resetAll}/>`}
-    ${tab===4&&html`<${Stats} S=${S} up=${up} goQuest=${()=>{setTab(0);window.scrollTo(0,0)}}/>`}
+    ${tab===4&&html`<${Stats} S=${S} up=${up} goQuest=${()=>{setTab(0);window.scrollTo(0,0)}} onWeekly=${()=>runWeekly(false)}/>`}
     <nav class="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md" style=${{borderTop:'1px solid rgba(56,189,248,.5)',boxShadow:'0 -4px 20px rgba(56,189,248,.15)'}}>
       <div class="max-w-md mx-auto grid grid-cols-5">${T.map(([l,ic],i)=>html`<button key=${l} data-tab=${i} onClick=${()=>setTab(i)} class=${'py-3 flex flex-col items-center gap-1 text-[11px] '+(tab===i?'text-cyan-300 glow':'text-slate-500')}><${Ic} n=${ic}/>${t(l)}</button>`)}</div>
     </nav></div><//>`;
