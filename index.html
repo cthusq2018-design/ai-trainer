@@ -34,6 +34,13 @@ input:focus{outline:none;border-color:#22d3ee;box-shadow:0 0 8px rgba(34,211,238
 nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 @keyframes sl{from{transform:translateY(-20px);opacity:0}to{transform:none;opacity:1}}
 .toast{animation:sl .25s ease-out}
+/* iOS-safe overlays: the card never exceeds the area between the status bar and the home indicator; only .mb scrolls */
+.ov{position:fixed;top:0;right:0;bottom:0;left:0;height:100vh;height:100dvh;padding:max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;overscroll-behavior:contain;background:rgba(5,4,14,.86);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.pn.mc{display:flex;flex-direction:column;width:100%;max-height:100%;overflow:hidden;box-sizing:border-box;background:rgba(8,12,30,.97)}
+.mh{flex:0 0 auto;padding:.9rem 1rem .5rem}
+.mb{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:.25rem 1rem}
+.mf{flex:0 0 auto;padding:.6rem 1rem .9rem}
+@media (max-height:700px){.mh{padding:.6rem 1rem .3rem}.mf{padding:.4rem 1rem .6rem}}
 @keyframes qb{from{width:0}to{width:100%}}
 .qfade{animation:sl .4s ease-out}
 @keyframes fi{from{opacity:0}to{opacity:1}}
@@ -47,7 +54,7 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
-const APP_VERSION="1.6.0",LUC='lastUpdateCheck';
+const APP_VERSION="1.6.1",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
@@ -2094,26 +2101,28 @@ async function askWeekly(key,ctx,lang,signal){
 }
 function WeeklyView({r,st}){
   const sec=(k,items,empty)=>html`<div><div class="text-cyan-300 font-bold mt-3 mb-1">${t(k)}</div>${items.length?html`<ul class="list-disc pl-4 space-y-1" data-wa=${k}>${items.map((s,i)=>html`<li key=${i}>${s}</li>`)}</ul>`:html`<div class="text-slate-400" data-wa=${k}>${t(empty)}</div>`}</div>`;
-  return html`<div class="text-xs text-slate-200 text-left" data-weekly-report><div class="font-bold text-violet-200 text-sm" data-wa-headline>${r.headline}</div><div class="mt-1" data-wa-summary>${r.summary}</div>${sec('wa_wins',r.wins,'wa_nowins')}${sec('wa_stalls',r.stalls,'wa_nostalls')}${sec('wa_recs',r.recommendations,'wa_norecs')}${st&&st.miniDays<7&&html`<div class="text-[11px] text-slate-400 mt-3" data-wa-mini>${t('wa_mini',{d:st.miniDays})}</div>`}</div>`;
+  return html`<div class="text-xs text-slate-200 text-left" data-weekly-report><div class="font-bold text-violet-200 text-sm" data-wa-headline>${r.headline}</div><div class="mt-1" data-wa-summary>${r.summary}</div>${sec('wa_wins',r.wins,'wa_nowins')}${sec('wa_stalls',r.stalls,'wa_nostalls')}${sec('wa_recs',r.recommendations,'wa_norecs')}${st&&st.miniDays<7&&!/1\.6\.0/.test([r.headline,r.summary,...r.wins,...r.stalls,...r.recommendations].join(' '))&&html`<div class="text-[11px] text-slate-400 mt-3" data-wa-mini>${t('wa_mini',{d:st.miniDays})}</div>`}</div>`;
 }
 function WeeklyModal({m,onClose,onRetry,onLocal}){
-  return html`<div id="weekly-modal" role="dialog" aria-modal="true" class="fixed inset-0 z-[75] flex items-center justify-center p-4" style=${{background:'rgba(2,4,12,.92)'}}><div class="pn pv max-w-md w-full p-4 max-h-full overflow-y-auto">
-    ${m.phase==='ok'?html`<div class="font-bold text-violet-200 tracking-wide text-sm mb-2">${t('sys')}${t('wa_done')}<span class="text-[10px] text-slate-400 font-normal"> · ${t(m.src==='ai'?'wa_src_ai':'wa_src_local')}</span></div><${WeeklyView} r=${m.rep} st=${m.st}/><button class="btn btnp w-full mt-4 text-xs" data-act="weekly-close" onClick=${onClose}>${t('close')}</button>`
-    :html`<div class="font-bold text-violet-200 tracking-wide text-sm text-center" data-weekly-title>${t('sys')}${t('wa_loading')}</div>
-      ${m.phase==='err'?html`<div class="text-rose-300 text-xs mt-3 break-words text-center" data-weekly-err>${m.err}</div><div class="flex flex-col gap-2 mt-4"><button class="btn btnp text-xs" data-act="weekly-retry" onClick=${onRetry}>${t('ai_retry')}</button><button class="btn btng text-xs" data-act="weekly-local" onClick=${onLocal}>${t('wa_local')}</button><button class="btn text-xs" data-act="weekly-close" onClick=${onClose}>${t('close')}</button></div>`
-      :html`<div class="h-2 rounded-full bg-slate-800 overflow-hidden mt-4"><div class="h-full bg-violet-500" style=${{animation:'qb 1.6s ease-in-out infinite'}}></div></div><button class="btn w-full text-xs mt-4" data-act="weekly-close" onClick=${onClose}>${t('close')}</button>`}`}
+  return html`<div id="weekly-modal" role="dialog" aria-modal="true" class="ov z-[75]"><div class="pn pv mc max-w-md">
+    <div class="mh"><div class=${'font-bold text-violet-200 tracking-wide text-sm '+(m.phase==='ok'?'':'text-center')} data-weekly-title>${t('sys')}${m.phase==='ok'?t('wa_done'):t('wa_loading')}${m.phase==='ok'&&html`<span class="text-[10px] text-slate-400 font-normal"> · ${t(m.src==='ai'?'wa_src_ai':'wa_src_local')}</span>`}</div></div>
+    <div class="mb" data-weekly-body>${m.phase==='ok'?html`<${WeeklyView} r=${m.rep} st=${m.st}/>`
+      :m.phase==='err'?html`<div class="text-rose-300 text-xs break-words text-center" data-weekly-err>${m.err}</div>`
+      :html`<div class="h-2 rounded-full bg-slate-800 overflow-hidden mt-2"><div class="h-full bg-violet-500" style=${{animation:'qb 1.6s ease-in-out infinite'}}></div></div>`}</div>
+    <div class="mf">${m.phase==='err'?html`<div class="flex flex-col gap-2"><button class="btn btnp text-xs" data-act="weekly-retry" onClick=${onRetry}>${t('ai_retry')}</button><button class="btn btng text-xs" data-act="weekly-local" onClick=${onLocal}>${t('wa_local')}</button><button class="btn text-xs" data-act="weekly-close" onClick=${onClose}>${t('close')}</button></div>`
+      :html`<button class=${'btn w-full text-xs '+(m.phase==='ok'?'btnp':'')} data-act="weekly-close" onClick=${onClose}>${t('close')}</button>`}</div>
   </div></div>`;
 }
 
 function TechModal({m,onClose,onRetry,onBase}){
-  return html`<div id="tech-modal" role="dialog" aria-modal="true" class="fixed inset-0 z-[75] flex items-center justify-center p-4" style=${{background:'rgba(2,4,12,.9)',opacity:m.closing?0:1,transition:'opacity .25s'}}><div class="pn pv max-w-sm w-full p-4 text-center">
-    <div class="font-bold text-violet-200 tracking-wide text-sm">${t('sys')}${t('tech_title')}</div>
-    <div class="text-cyan-100 font-bold mt-2">${qName(m.e)}</div>
-    ${m.err?html`<div class="text-rose-300 text-xs mt-3 break-words" data-tech-err>${m.err}</div>
-      <div class="flex gap-2 mt-4"><button class="btn btnp flex-1 text-xs" data-act="tech-retry" onClick=${onRetry}>${t('ai_retry')}</button><button class="btn flex-1 text-xs" data-act="tech-close" onClick=${onClose}>${t('close')}</button></div>
+  return html`<div id="tech-modal" role="dialog" aria-modal="true" class="ov z-[75]" style=${{opacity:m.closing?0:1,transition:'opacity .25s'}}><div class="pn pv mc max-w-sm text-center">
+    <div class="mh"><div class="font-bold text-violet-200 tracking-wide text-sm">${t('sys')}${t('tech_title')}</div>
+    <div class="text-cyan-100 font-bold mt-2">${qName(m.e)}</div></div>
+    <div class="mb">${m.err?html`<div class="text-rose-300 text-xs break-words" data-tech-err>${m.err}</div>`
+    :html`<div class="h-2 rounded-full bg-slate-800 overflow-hidden mt-2"><div class="h-full bg-violet-500" style=${{animation:'qb 1.6s ease-in-out infinite'}}></div></div>`}</div>
+    <div class="mf">${m.err?html`<div class="flex gap-2"><button class="btn btnp flex-1 text-xs" data-act="tech-retry" onClick=${onRetry}>${t('ai_retry')}</button><button class="btn flex-1 text-xs" data-act="tech-close" onClick=${onClose}>${t('close')}</button></div>
       ${I18N.en.ex[m.e.n]&&html`<button class="btn w-full text-xs mt-2" data-act="tech-base" onClick=${onBase}>${t('tech_base')}</button>`}`
-    :html`<div class="h-2 rounded-full bg-slate-800 overflow-hidden mt-4"><div class="h-full bg-violet-500" style=${{animation:'qb 1.6s ease-in-out infinite'}}></div></div>
-      <button class="btn w-full text-xs mt-4" data-act="tech-close" onClick=${onClose}>${t('close')}</button>`}
+    :html`<button class="btn w-full text-xs" data-act="tech-close" onClick=${onClose}>${t('close')}</button>`}</div>
   </div></div>`;
 }
 function TechView({d,onRefresh}){
@@ -2196,11 +2205,11 @@ function Exam({S,up,say}){
 function RankUp({S,up}){
   const r=S.rankUp;if(!r)return null;
   const tpl=t('ex_tpl',{x:exName(r.id),reps:r.reps,w:r.w>0?t('ex_at',{w:fmt(r.w)}):'',e1:r.e1,c:r.coef});
-  return html`<div id='rankup' role='dialog' aria-modal='true' class='fixed inset-0 z-[70] flex items-center justify-center p-4' style=${{background:'rgba(2,4,12,.92)'}}><div class='pn pv max-w-md w-full p-4 max-h-full overflow-y-auto text-xs'>
-    <div class='text-center text-2xl font-black glow my-3'>${t('ex_up',{r:RANKS[r.rank]})}</div>
-    <div class='font-bold text-violet-200 mb-1'>${t('ex_sys')}</div><div class='text-slate-200 mb-2'>${tpl}</div>${r.ai&&r.ai.lang===LANG&&html`<div class='text-slate-200 mb-2 whitespace-pre-line'>${r.ai.text}</div>`}
-    ${S.cls?html`<div class='text-cyan-200 font-bold my-3'>${t('ex_evolved',{c:clsTitle(S)})}</div>`:html`<div class='my-3'><div class='font-bold text-cyan-200 mb-2'>${t('ex_pick')}</div>${CLASSES.map(c=>html`<button key=${c} data-cls=${c} class='btn w-full mb-2 text-left' onClick=${()=>up({cls:c})}><div>${D().cls[c][0]}</div><div class='text-[10px] font-normal text-slate-400'>${D().cls[c][3]}</div></button>`)}</div>`}
-    <button class='btn btnp w-full py-3' data-act='rankup-ok' disabled=${!S.cls} onClick=${()=>up({rankUp:null})}>${t('ex_ok')}</button></div></div>`;
+  return html`<div id='rankup' role='dialog' aria-modal='true' class='ov z-[70]'><div class='pn pv mc max-w-md text-xs'>
+    <div class='mh'><div class='text-center text-2xl font-black glow'>${t('ex_up',{r:RANKS[r.rank]})}</div></div>
+    <div class='mb'><div class='font-bold text-violet-200 mb-1'>${t('ex_sys')}</div><div class='text-slate-200 mb-2'>${tpl}</div>${r.ai&&r.ai.lang===LANG&&html`<div class='text-slate-200 mb-2 whitespace-pre-line'>${r.ai.text}</div>`}
+    ${S.cls?html`<div class='text-cyan-200 font-bold my-3'>${t('ex_evolved',{c:clsTitle(S)})}</div>`:html`<div class='my-3'><div class='font-bold text-cyan-200 mb-2'>${t('ex_pick')}</div>${CLASSES.map(c=>html`<button key=${c} data-cls=${c} class='btn w-full mb-2 text-left' onClick=${()=>up({cls:c})}><div>${D().cls[c][0]}</div><div class='text-[10px] font-normal text-slate-400'>${D().cls[c][3]}</div></button>`)}</div>`}</div>
+    <div class='mf'><button class='btn btnp w-full py-3' data-act='rankup-ok' disabled=${!S.cls} onClick=${()=>up({rankUp:null})}>${t('ex_ok')}</button></div></div></div>`;
 }
 const SoundBtn=({S,up})=>html`<button type="button" class="btn !py-0.5 !px-2 text-[10px]" data-act="sound" aria-pressed=${S.sound} onClick=${()=>{unlockAudio();up({sound:!S.sound})}}>${t(S.sound?'snd_on':'snd_off')}</button>`;
 function Quest({S,up,say,setMode,nextDay,goScan,onWeekly}){
@@ -2318,16 +2327,17 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly}){
   const restPl=rest&&platesFor(rest.nx,S.inv),restE=rest&&rest.nx.id?q.ex.find(x=>x.id===rest.nx.id):null;
   return html`<div>
     ${tm&&html`<${TechModal} m=${tm} onClose=${closeTech} onRetry=${()=>loadTech(tm.e)} onBase=${()=>{showTech(tm.e.n,{open:true,base:true});closeTech()}}/>`}
-    ${rest&&html`<div id="rest" class="fixed inset-0 z-50 flex items-center justify-center p-4" style=${{background:'rgba(2,4,12,.85)'}}><div class="pn pv max-w-md w-full p-4 max-h-full overflow-y-auto">
-      <div class="font-bold text-violet-200 mb-2">${t('sys')}${t('rest_title')}${t(rest.set?'rest_sets':'rest_ex')}</div>
-      <div class="pn p-3 mb-3"><div class="text-[11px] text-cyan-300 font-bold tracking-widest">${t('rest_f1')}</div>
-      <div class="text-center text-5xl font-black glow my-3">${rl>0?Math.floor(rl/60)+':'+String(rl%60).padStart(2,'0'):t('ready')}</div>
-      <div class="grid grid-cols-2 gap-2 mb-3"><button class="btn !px-1 whitespace-nowrap" onClick=${()=>setRest({...rest,end:Math.max(rest.end,Date.now())+30000})}>${t('plus30')}</button><button class="btn btnp !px-1 whitespace-nowrap" data-act="skip" onClick=${()=>setRest(null)}>${t(rl>0?'skipRest':'toNext')}</button></div>
-      <div class="text-xs text-slate-200 mb-2">${t('rest_tip')}${D().tips[rest.tip]}</div><div class="pn pv p-2 text-xs text-slate-200"><div class="text-[10px] text-slate-400">${rest.set?t('nextSet',{n:rest.set.n,of:rest.set.of}):t('nextEx')}</div><div class="font-bold text-cyan-100">${qName(rest.nx)}</div><div class="text-slate-300">${t('targetW')}${wLabel(rest.nx.w,rest.nx.e,rest.nx.n)}</div>${isTimedExercise(rest.nx)&&html`<div class="text-slate-300">${t('targetT',{r:rest.nx.r})}</div>`}${restPl&&html`<div class="text-slate-400 mt-1" data-rest-plates>${t('loadNow')}${restPl}</div>`}${canAdj(restE)&&html`<div data-adj-rest class="mt-2"><div class="text-slate-300 mb-1" data-rest-tgt>${t('adj_tgt',{x:wLabel(rest.nx.w,rest.nx.e,rest.nx.n)+' × '+rest.nx.r})}</div><div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="rest-adj-down" onClick=${()=>adjRest(-1)}>${t('adj_down')}</button><button class="btn text-xs" data-act="rest-adj-up" onClick=${()=>adjRest(1)}>${t('adj_up')}</button></div></div>`}</div></div>
+    ${rest&&html`<div id="rest" class="ov z-50"><div class="pn pv mc max-w-md">
+      <div class="mh"><div class="font-bold text-violet-200 text-sm">${t('sys')}${t('rest_title')}${t(rest.set?'rest_sets':'rest_ex')}</div>
+      <div class="text-[11px] text-cyan-300 font-bold tracking-widest mt-2">${t('rest_f1')}</div>
+      <div class="text-center text-4xl font-black glow mt-1">${rl>0?Math.floor(rl/60)+':'+String(rl%60).padStart(2,'0'):t('ready')}</div></div>
+      <div class="mb" data-rest-body>
+      <div class="text-xs text-slate-200 mb-2">${t('rest_tip')}${D().tips[rest.tip]}</div><div class="pn pv p-2 mb-3 text-xs text-slate-200"><div class="text-[10px] text-slate-400">${rest.set?t('nextSet',{n:rest.set.n,of:rest.set.of}):t('nextEx')}</div><div class="font-bold text-cyan-100">${qName(rest.nx)}</div><div class="text-slate-300">${t('targetW')}${wLabel(rest.nx.w,rest.nx.e,rest.nx.n)}</div>${isTimedExercise(rest.nx)&&html`<div class="text-slate-300">${t('targetT',{r:rest.nx.r})}</div>`}${restPl&&html`<div class="text-slate-400 mt-1" data-rest-plates>${t('loadNow')}${restPl}</div>`}${canAdj(restE)&&html`<div data-adj-rest class="mt-2"><div class="text-slate-300 mb-1" data-rest-tgt>${t('adj_tgt',{x:wLabel(rest.nx.w,rest.nx.e,rest.nx.n)+' × '+rest.nx.r})}</div><div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="rest-adj-down" onClick=${()=>adjRest(-1)}>${t('adj_down')}</button><button class="btn text-xs" data-act="rest-adj-up" onClick=${()=>adjRest(1)}>${t('adj_up')}</button></div></div>`}</div>
       <div class="pn p-3 mb-3" id="water"><div class="flex justify-between items-center gap-2 mb-1"><span class="text-[10px] text-cyan-300 font-bold tracking-widest">${t('w_title')}</span><${SoundBtn} S=${S} up=${up}/></div><div class="text-xs text-slate-200 mb-2">${t('w_remind')}</div>
       <button type="button" data-act="drink" aria-pressed=${rest.drank} class=${'btn w-full text-xs '+(rest.drank?'btng':'')} onClick=${drink}>${rest.drank?'☑':'☐'} ${t('w_drank')}</button><div class="text-[10px] text-slate-400 mt-1">${t('w_count',{n:water})}</div><div class="text-[11px] text-slate-400 mt-1">💧 ${D().waterFacts[rest.fact]}</div></div>
       <div class="pn pv p-3"><div class="flex justify-between gap-2 text-[10px] mb-1"><span class="text-violet-200 font-bold tracking-widest">${t('rest_f2')}</span><span class="text-slate-500 shrink-0 whitespace-nowrap">${t('every10')}</span></div><div class="h-1 rounded bg-slate-800 overflow-hidden mb-2"><div key=${rest.k} class="h-full" style=${{background:'linear-gradient(90deg,#22d3ee,#a78bfa)',animation:'qb 10s linear forwards'}}></div></div><${Sensei} i=${rest.qi} bg=${rest.bg}/></div>
-      <div class="pn p-3 mt-3"><div class="text-[10px] text-emerald-300 font-bold tracking-widest mb-1">${t('rest_f3')}</div><div class="text-xs text-slate-200 space-y-1">${[...(q.nutrition&&q.lang===LANG?[q.nutrition]:[]),...nutri(S,rest.tn||0)].map((x,k)=>html`<div key=${k}>• ${x}</div>`)}</div></div></div></div>`}
+      <div class="pn p-3 mt-3"><div class="text-[10px] text-emerald-300 font-bold tracking-widest mb-1">${t('rest_f3')}</div><div class="text-xs text-slate-200 space-y-1">${[...(q.nutrition&&q.lang===LANG?[q.nutrition]:[]),...nutri(S,rest.tn||0)].map((x,k)=>html`<div key=${k}>• ${x}</div>`)}</div></div></div>
+      <div class="mf"><div class="grid grid-cols-2 gap-2"><button class="btn !px-1 whitespace-nowrap" onClick=${()=>setRest({...rest,end:Math.max(rest.end,Date.now())+30000})}>${t('plus30')}</button><button class="btn btnp !px-1 whitespace-nowrap" data-act="skip" onClick=${()=>setRest(null)}>${t(rl>0?'skipRest':'toNext')}</button></div></div></div></div>`}
     ${!S.calibDismissed&&S.history.length<3&&html`<div class="pn pv p-3 mb-4 text-xs flex gap-2 items-start" id="calib-hint"><div class="flex-1"><span class="font-bold text-violet-200">${t('sys')}</span>${t('calib_hint')}</div><button class="text-slate-300 text-base leading-none px-1" data-act="calib-close" aria-label=${t('close')} onClick=${()=>up({calibDismissed:true})}>✕</button></div>`}
     <div class="pn p-4 mb-4">
       <div class="flex justify-end -mt-2 -mr-1 mb-1"><${LangSw} lang=${S.lang} up=${up} sm=${true}/></div>
@@ -2431,15 +2441,17 @@ function Scanner({S,up,say}){
     ${S.meas.map((m,ix)=>[m,ix]).reverse().map(([m,ix],i,arr)=>{const p=arr[i+1]&&arr[i+1][0],a=anthro(m);return html`<div key=${m.d+ix} data-meas=${ix} class="pn p-3 mb-2 text-xs">
       <div class="flex justify-between items-center gap-2 mb-1 text-cyan-200"><span data-meas-d>${m.d}</span><span class="min-w-0 text-right"><span data-meas-bmi>${t('bmi')} ${bmi(m).toFixed(1)}</span> · <span data-meas-bf>${t('sc_bf')} ${Number.isFinite(a.bf)?(a.est?'≈ ':'')+a.bf.toFixed(1)+'%':'—'}</span></span><button class="btn !px-2 !py-0.5 text-[11px] shrink-0" data-act="meas-edit" aria-label=${t('sc_edit')} onClick=${()=>openEd(ix)}>✎ ${t('sc_edit')}</button></div>
       <div class="grid grid-cols-3 gap-1">${body.map(k=>html`<div key=${k}>${t('mf_'+k)}: ${m[k]>0?m[k]:'—'} ${p&&dl(k,p,m)}</div>`)}</div></div>`})}
-    ${ed&&html`<div id="meas-edit" role="dialog" aria-modal="true" class="fixed inset-0 z-[75] flex items-center justify-center p-4" style=${{background:'rgba(2,4,12,.92)'}}><div class="pn pv max-w-md w-full p-4 max-h-full overflow-y-auto">
-      <div class="font-bold text-violet-200 text-sm mb-3">${t('sys')}${t('sc_ed_title')}</div>
+    ${ed&&html`<div id="meas-edit" role="dialog" aria-modal="true" class="ov z-[75]"><div class="pn pv mc max-w-md">
+      <div class="mh"><div class="font-bold text-violet-200 text-sm">${t('sys')}${t('sc_ed_title')}</div></div>
+      <div class="mb">
       <div class="grid grid-cols-2 gap-3"><label class="text-xs text-slate-400 col-span-2">${t('sc_ed_date')}<input type="date" data-ed="d" max=${today()} value=${ed.f.d} onInput=${e=>setEf('d',e.target.value)}/></label>
         ${MF.map(k=>html`<label key=${k} class="text-xs text-slate-400">${t('mf_'+k)}, ${unit(k)}<input inputmode="decimal" data-ed=${k} value=${ed.f[k]} onInput=${e=>setEf(k,e.target.value)}/></label>`)}
         ${S.sex==='f'&&html`<label class="text-xs text-slate-400">${t('mf_hp')}, ${unit('hp')}<input inputmode="decimal" data-ed="hp" value=${ed.f.hp} onInput=${e=>setEf('hp',e.target.value)}/></label>`}</div>
       ${ed.err&&html`<div class="text-rose-300 text-xs mt-2" data-ed-err>${ed.err}</div>`}
-      ${ed.del?html`<div class="text-xs text-rose-200 mt-3">${t('sc_ed_del_ask')}</div><div class="grid grid-cols-2 gap-2 mt-2"><button class="btn text-xs" data-act="meas-del-no" onClick=${()=>setEd({...ed,del:false})}>${t('sc_ed_cancel')}</button><button class="btn btnp text-xs" data-act="meas-del-yes" onClick=${delEd}>${t('sc_ed_del_yes')}</button></div>`
-      :html`<div class="grid grid-cols-2 gap-2 mt-4"><button class="btn text-xs" data-act="meas-ed-cancel" onClick=${()=>setEd(null)}>${t('sc_ed_cancel')}</button><button class="btn btnp text-xs" data-act="meas-ed-save" onClick=${saveEd}>${t('sc_ed_save')}</button></div>${S.meas.length>1&&html`<button class="btn w-full text-xs mt-2 text-rose-300" data-act="meas-del" onClick=${()=>setEd({...ed,del:true})}>${t('sc_ed_del')}</button>`}`}
-      <${Anthro} v=${ed.f}/></div></div>`}
+      ${ed.del&&html`<div class="text-xs text-rose-200 mt-3">${t('sc_ed_del_ask')}</div>`}
+      <${Anthro} v=${ed.f}/></div>
+      <div class="mf">${ed.del?html`<div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="meas-del-no" onClick=${()=>setEd({...ed,del:false})}>${t('sc_ed_cancel')}</button><button class="btn btnp text-xs" data-act="meas-del-yes" onClick=${delEd}>${t('sc_ed_del_yes')}</button></div>`
+      :html`<div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="meas-ed-cancel" onClick=${()=>setEd(null)}>${t('sc_ed_cancel')}</button><button class="btn btnp text-xs" data-act="meas-ed-save" onClick=${saveEd}>${t('sc_ed_save')}</button></div>${S.meas.length>1&&html`<button class="btn w-full text-xs mt-2 text-rose-300" data-act="meas-del" onClick=${()=>setEd({...ed,del:true})}>${t('sc_ed_del')}</button>`}`}</div></div></div>`}
   </div>`;
 }
 
@@ -2555,13 +2567,14 @@ function Stats({S,up,goQuest,onWeekly}){
       ${dl.length?html`<div><svg viewBox='0 0 300 100' class='w-full'>${dl.map((x,i)=>{const w=280/dl.length,h=x.ton/mx*70;return html`<rect key=${x.d} x=${10+i*w+1} y=${85-h} width=${Math.max(2,w-2)} height=${h} fill='#a78bfa' rx='2'/>`})}</svg><div class='flex justify-between text-[10px] text-slate-400'><span>${t('dayS',{d:dl[0].d})}</span><span>${t('dayS',{d:dl[dl.length-1].d})}: ${dl[dl.length-1].ton} ${t('kg')}</span></div></div>`:html`<div class='text-xs text-slate-400'>${t('noQuests')}</div>`}</div></div>`;
 }
 const AIProgress=({ai,onCancel,onRetry,onLocal,onClose})=>{const sec=Math.max(0,Math.floor((ai.now-ai.since)/1000))||0,p=Math.round(ai.pct),step=p<25?1:p<55?2:p<85?3:4;
-  return html`<div id="ai-progress" role="dialog" aria-modal="true" class=${'fixed inset-0 z-[75] flex items-center justify-center p-4 transition-opacity duration-300 '+(ai.closing?'opacity-0':'opacity-100')} style=${{background:'rgba(2,4,12,.9)'}}><div class="pn pv max-w-md w-full p-4 max-h-full overflow-y-auto">
-    <div class="font-bold tracking-widest text-cyan-300 glow text-sm mb-3">${t('sys')}${t('ai_title')}</div>
+  return html`<div id="ai-progress" role="dialog" aria-modal="true" class=${'ov z-[75] transition-opacity duration-300 '+(ai.closing?'opacity-0':'opacity-100')}><div class="pn pv mc max-w-md">
+    <div class="mh"><div class="font-bold tracking-widest text-cyan-300 glow text-sm">${t('sys')}${t('ai_title')}</div></div>
+    <div class="mb">
     <div class="h-3 rounded-full bg-slate-800 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${p}><div class="h-full" style=${{width:p+'%',transition:'width .4s ease',background:ai.err?'#f43f5e':'linear-gradient(90deg,#22d3ee,#a78bfa)',boxShadow:'0 0 8px #22d3ee'}}></div></div>
     ${ai.model&&!ai.err&&p<100&&html`<div data-tele class="text-[10px] text-slate-400 mt-1 break-words">${ai.switched&&sec<2?t('ai_switch',{m:ai.model}):t('ai_model',{m:ai.model,s:sec})}</div>`}
-    <div class="flex justify-between gap-3 mt-2 text-xs max-h-32 overflow-y-auto"><span data-stage=${step} class=${'min-w-0 break-words '+(ai.err?'text-rose-300':'text-slate-200')}>${ai.err||ai.note||t('ai_p'+step)}</span><span class="text-cyan-200 font-bold shrink-0">${p}%</span></div>
-    ${ai.err?html`<div id="ai-actions" class="flex flex-col gap-2 mt-4"><button class="btn btnp text-xs" data-act="ai-retry" onClick=${onRetry}>${t('ai_retry')}</button><button class="btn btng text-xs" data-act="ai-local" onClick=${onLocal}>${t('ai_local')}</button><button class="btn text-xs" data-act="ai-close" onClick=${onClose}>${t('close')}</button></div>`
-      :p<100&&html`<button class="btn w-full mt-4 text-xs" data-act="ai-cancel" onClick=${onCancel}>${t('ai_cancel')}</button>`}</div></div>`};
+    <div class="flex justify-between gap-3 mt-2 text-xs"><span data-stage=${step} class=${'min-w-0 break-words '+(ai.err?'text-rose-300':'text-slate-200')}>${ai.err||ai.note||t('ai_p'+step)}</span><span class="text-cyan-200 font-bold shrink-0">${p}%</span></div></div>
+    ${ai.err?html`<div class="mf"><div id="ai-actions" class="flex flex-col gap-2"><button class="btn btnp text-xs" data-act="ai-retry" onClick=${onRetry}>${t('ai_retry')}</button><button class="btn btng text-xs" data-act="ai-local" onClick=${onLocal}>${t('ai_local')}</button><button class="btn text-xs" data-act="ai-close" onClick=${onClose}>${t('close')}</button></div></div>`
+      :html`<div class="mf">${p<100&&html`<button class="btn w-full text-xs" data-act="ai-cancel" onClick=${onCancel}>${t('ai_cancel')}</button>`}</div>`}</div></div>`};
 const canAI=s=>navigator.onLine&&!!s.apiKey.trim()&&s.type!=='rest'&&!s.dayDone;
 const untouched=q=>q.ex.every(e=>e.done==null&&!e.fin);
 async function aiQuest(S,signal,onStatus){
@@ -2703,6 +2716,23 @@ function App(){
       <div class="max-w-md mx-auto grid grid-cols-5">${T.map(([l,ic],i)=>html`<button key=${l} data-tab=${i} onClick=${()=>setTab(i)} class=${'py-3 flex flex-col items-center gap-1 text-[11px] '+(tab===i?'text-cyan-300 glow':'text-slate-500')}><${Ic} n=${ic}/>${t(l)}</button>`)}</div>
     </nav></div><//>`;
 }
+// One lock for every overlay (.ov): the body is pinned with position:fixed (the iOS way), touchmove/wheel never reach the page
+// behind it, nested overlays keep the lock until the last one is closed, the scroll position is restored exactly.
+const OVL={on:false,y:0,css:['',''],ty:0};
+const ovGesture=e=>{const ovs=document.querySelectorAll('.ov'),ov=ovs[ovs.length-1];if(!ov)return;
+  const body=e.target&&e.target.closest?e.target.closest('.mb'):null;
+  if(!body||!ov.contains(body)){e.preventDefault();return}
+  const dy=e.type==='wheel'?-e.deltaY:(e.touches&&e.touches[0]?e.touches[0].clientY-OVL.ty:0);
+  if(body.scrollHeight<=body.clientHeight+1||(dy>0&&body.scrollTop<=0)||(dy<0&&body.scrollTop+body.clientHeight>=body.scrollHeight-1))e.preventDefault()};
+const ovStart=e=>{if(e.touches&&e.touches[0])OVL.ty=e.touches[0].clientY};
+function syncOverlayScrollLock(){
+  const n=document.querySelectorAll('.ov').length,b=document.body,h=document.documentElement;
+  if(n>0&&!OVL.on){OVL.on=true;OVL.y=window.scrollY||h.scrollTop||b.scrollTop||0;OVL.css=[b.style.cssText,h.style.cssText];
+    b.style.position='fixed';b.style.top=(-OVL.y)+'px';b.style.left='0';b.style.right='0';b.style.width='100%';b.style.overflow='hidden';h.style.overflow='hidden';
+    document.addEventListener('touchstart',ovStart,{passive:true});document.addEventListener('touchmove',ovGesture,{passive:false});document.addEventListener('wheel',ovGesture,{passive:false})}
+  else if(n===0&&OVL.on){OVL.on=false;document.removeEventListener('touchstart',ovStart);document.removeEventListener('touchmove',ovGesture);document.removeEventListener('wheel',ovGesture);
+    b.style.cssText=OVL.css[0];h.style.cssText=OVL.css[1];h.style.scrollBehavior='auto';window.scrollTo(0,OVL.y);document.body.scrollTop=OVL.y;h.style.scrollBehavior=OVL.css[1].includes('scroll-behavior')?'':''}}
+new MutationObserver(syncOverlayScrollLock).observe(document.getElementById('root'),{childList:true,subtree:true});
 ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
