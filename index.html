@@ -56,7 +56,7 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
-const APP_VERSION="1.7.0",LUC='lastUpdateCheck';
+const APP_VERSION="1.7.1",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
@@ -182,7 +182,12 @@ lw_disc_ok_norest:"План выполнен: {t} из {p}. Выходных н�
 lw_disc_over:"{t} тренировок из 7 без единого выходного при плане {p}: мышцы растут во время отдыха, а не на тренировке.",
 lw_disc_over_win:"Упорства не занимать: ни одного пропущенного дня.",
 lw_rec_over:"Добавь 1–2 полных выходных: без восстановления прогресс и техника просядут.",
-lw_sum_disc:"По календарю: тренировок {t} при плане {p}, дней отдыха {r}.",
+lw_sum_disc:"Неделя {w}: тренировок {t} при плане {p}, дней отдыха {r}.",
+lw_sum_prog:"Неделя {w} ещё идёт: тренировок {t} при плане {p}, осталось дней: {l}.",
+wsd_title:"Неделя начинается с",
+wsd_sun:"Воскресенье",
+wsd_mon:"Понедельник",
+wa_week:"Период недели: {r} (старт: {d})",
 lw_h_miss:"Неделя недобрана: {t} из {p} тренировок по плану",
 lw_h_over:"Упорство есть, отдыха нет: 7 дней подряд",
 lw_h_ok:"Дисциплина в норме: план выполнен, отдых соблюдён",
@@ -442,7 +447,7 @@ lw_rec_up:"Большинство упражнений отмечено как �
 lw_rec_freq:"Тренировок за неделю: {n}. Старайся делать минимум 3 — прогресс держится на регулярности.",
 lw_rec_keep:"Держи текущий план: прогрессия работает, ничего менять не нужно.",
 lw_rec_meas:"Замеры лентой делай раз в месяц (утром, до еды и тренировки), а недельный прогресс смотри по рабочим весам, повторам и e1RM.",
-weekPrompt:"Ты — «Система» из Solo Leveling: сухой, точный тренер-аналитик. Ниже JSON с итогами последних 7 дней и предыдущих 7 дней. Оцени прогресс только по этим числам, ничего не выдумывай. e1RM — расчётный разовый максимум (формула Эпли). Отвечай строго на русском языке, без Markdown, JSON по схеме: headline — вердикт одной строкой; summary — 2–3 предложения; wins — 2–4 пункта с конкретными числами; stalls — пункты, где прогресса нет (может быть пустым); recommendations — 2–3 конкретных совета. Если данных мало, прямо скажи об этом. Если в mini_quests days_tracked меньше 7, статистика мини-квестов собирается недавно (с версии 1.6.0): не считай отсутствие старых записей провалом и упомяни это одной фразой. ДИСЦИПЛИНА: в поле discipline заданы planned_days_per_week (план дней в неделю), trained_days_last7 (уникальные дни, отмеченные как тренировочные), missed_days (пропущено) и rest_days (дней отдыха). Пиши прямо и честно, как Система, без сюсюканья. verdict=missed: назови точно, сколько дней из плана пропущено, и скажи, что при такой регулярности большого прогресса ждать не стоит, нужно вернуть стабильность; увяжи это с динамикой e1RM и тоннажа. verdict=ok_rest: прямо похвали за дисциплину и грамотное восстановление, например «всю неделю отпахал по плану и нормально отдохнул, так держать». verdict=over: отметь упорство, но предупреди, что мышцам нужны дни отдыха для роста. verdict=ok_norest: план выполнен, но выходных не было — напомни следить за самочувствием. Отрази этот вердикт в headline, summary и recommendations. Данные: ",
+weekPrompt:"Ты — «Система» из Solo Leveling: сухой, точный тренер-аналитик. Ниже JSON с итогами последних 7 дней и предыдущих 7 дней. Оцени прогресс только по этим числам, ничего не выдумывай. e1RM — расчётный разовый максимум (формула Эпли). Отвечай строго на русском языке, без Markdown, JSON по схеме: headline — вердикт одной строкой; summary — 2–3 предложения; wins — 2–4 пункта с конкретными числами; stalls — пункты, где прогресса нет (может быть пустым); recommendations — 2–3 конкретных совета. Если данных мало, прямо скажи об этом. Если в mini_quests days_tracked меньше 7, статистика мини-квестов собирается недавно (с версии 1.6.0): не считай отсутствие старых записей провалом и упомяни это одной фразой. ДИСЦИПЛИНА: в поле discipline заданы planned_days_per_week (план дней в неделю), trained_days_this_week (уникальные дни текущей календарной недели week_range, отмеченные как тренировочные; неделя начинается с week_starts_on), missed_days (пропущено; уже нельзя наверстать), rest_days (дней отдыха), days_left_in_week и previous_week_trained_days. Пиши прямо и честно, как Система, без сюсюканья. verdict=missed: назови точно, сколько дней из плана пропущено, и скажи, что при такой регулярности большого прогресса ждать не стоит, нужно вернуть стабильность; увяжи это с динамикой e1RM и тоннажа. verdict=ok_rest: прямо похвали за дисциплину и грамотное восстановление, например «всю неделю отпахал по плану и нормально отдохнул, так держать». verdict=over: отметь упорство, но предупреди, что мышцам нужны дни отдыха для роста. verdict=ok_norest: план выполнен, но выходных не было — напомни следить за самочувствием. verdict=in_progress: неделя ещё идёт, никого не ругай за непройденные дни: кратко скажи, сколько сделано и сколько дней осталось. Отрази этот вердикт в headline, summary и recommendations. Данные: ",
 toScanner:"Перейти в «Сканер»",
 day:"ДЕНЬ {n}",
 nextDay:"Следующий день →",
@@ -880,7 +885,12 @@ lw_disc_ok_norest:"Plan completed: {t} of {p}. There were no rest days - watch h
 lw_disc_over:"{t} workouts out of 7 with no rest day against a plan of {p}: muscles grow while you rest, not while you train.",
 lw_disc_over_win:"Persistence is not a problem: not a single missed day.",
 lw_rec_over:"Add 1-2 full rest days: without recovery progress and technique will drop.",
-lw_sum_disc:"By the calendar: {t} workouts against a plan of {p}, rest days: {r}.",
+lw_sum_disc:"Week {w}: {t} workouts against a plan of {p}, rest days: {r}.",
+lw_sum_prog:"Week {w} is still running: {t} workouts against a plan of {p}, days left: {l}.",
+wsd_title:"Week starts on",
+wsd_sun:"Sunday",
+wsd_mon:"Monday",
+wa_week:"Week period: {r} (starts on {d})",
 lw_h_miss:"Week fell short: {t} of {p} planned workouts",
 lw_h_over:"Persistence without rest: 7 days in a row",
 lw_h_ok:"Discipline is on: plan done, rest respected",
@@ -1140,7 +1150,7 @@ lw_rec_up:"Most exercises were marked easy: you can raise working weights — th
 lw_rec_freq:"Workouts this week: {n}. Aim for at least 3 — progress depends on consistency.",
 lw_rec_keep:"Keep the current plan: progression is working, nothing to change.",
 lw_rec_meas:"Take tape measurements once a month (morning, before food and training) and judge weekly progress by working weights, reps and e1RM.",
-weekPrompt:"You are the System from Solo Leveling: a dry, precise coach-analyst. Below is JSON with the totals of the last 7 days and the previous 7 days. Judge progress only by these numbers, invent nothing. e1RM is the estimated one-rep max (Epley formula). Answer strictly in English, without Markdown, as JSON matching the schema: headline - a one-line verdict; summary - 2-3 sentences; wins - 2-4 items with concrete numbers; stalls - items where there is no progress (may be empty); recommendations - 2-3 concrete tips. If data is sparse, say so honestly. If days_tracked in mini_quests is below 7, mini-quest statistics have been collected only recently (since version 1.6.0): do not treat missing older records as a failure and mention this in one phrase. DISCIPLINE: the discipline field holds planned_days_per_week (the weekly plan), trained_days_last7 (unique days marked as trained), missed_days and rest_days. Write directly and honestly, like the System, with no coddling. verdict=missed: state exactly how many planned days were missed and say that with this consistency big progress should not be expected, stability must come back; tie this to the e1RM and tonnage trend. verdict=ok_rest: praise the discipline and the proper recovery directly, for example \"you trained the whole week as planned and rested properly, keep it up\". verdict=over: note the persistence but warn that muscles need rest days to grow. verdict=ok_norest: the plan is done but there were no rest days - remind to watch how they feel. Reflect this verdict in headline, summary and recommendations. Data: ",
+weekPrompt:"You are the System from Solo Leveling: a dry, precise coach-analyst. Below is JSON with the totals of the last 7 days and the previous 7 days. Judge progress only by these numbers, invent nothing. e1RM is the estimated one-rep max (Epley formula). Answer strictly in English, without Markdown, as JSON matching the schema: headline - a one-line verdict; summary - 2-3 sentences; wins - 2-4 items with concrete numbers; stalls - items where there is no progress (may be empty); recommendations - 2-3 concrete tips. If data is sparse, say so honestly. If days_tracked in mini_quests is below 7, mini-quest statistics have been collected only recently (since version 1.6.0): do not treat missing older records as a failure and mention this in one phrase. DISCIPLINE: the discipline field holds planned_days_per_week (the weekly plan), trained_days_this_week (unique days of the current calendar week week_range marked as trained; the week starts on week_starts_on), missed_days (already impossible to make up), rest_days, days_left_in_week and previous_week_trained_days. Write directly and honestly, like the System, with no coddling. verdict=missed: state exactly how many planned days were missed and say that with this consistency big progress should not be expected, stability must come back; tie this to the e1RM and tonnage trend. verdict=ok_rest: praise the discipline and the proper recovery directly, for example \"you trained the whole week as planned and rested properly, keep it up\". verdict=over: note the persistence but warn that muscles need rest days to grow. verdict=ok_norest: the plan is done but there were no rest days - remind to watch how they feel. verdict=in_progress: the week is still running, do not scold for days not yet done: briefly say how many were done and how many days are left. Reflect this verdict in headline, summary and recommendations. Data: ",
 toScanner:"Open the Scanner",
 day:"DAY {n}",
 nextDay:"Next day →",
@@ -1866,7 +1876,13 @@ const ldate=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0');return d.ge
 const isoD=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&ldate(new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),12).getTime())===s;
 const dateAt=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),12);
 const addDays=(s,n)=>{const d=dateAt(s);d.setDate(d.getDate()+n);return ldate(d.getTime())};
-const mondayOf=s=>addDays(s,-((dateAt(s).getDay()+6)%7));
+// first day of the week: 'sun' (Sun-Sat) or 'mon' (Mon-Sun); the default follows the region (Israel, or a locale whose week starts on Sunday)
+const defWeekStart=()=>{try{if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Asia/Jerusalem')return 'sun';
+  const l=new Intl.Locale(navigator.language),w=l.getWeekInfo?l.getWeekInfo():l.weekInfo;if(w&&w.firstDay===7)return 'sun'}catch(e){}return 'mon'};
+const wsdOf=v=>v==='sun'||v==='mon'?v:defWeekStart();
+// the single place that knows where a week starts: local date YYYY-MM-DD in, {start,end,days[7]} out
+const getWeekRange=(date,wsd)=>{const g=dateAt(date).getDay(),start=addDays(date,-(wsd==='sun'?g:(g+6)%7));return {start,end:addDays(start,6),days:Array.from({length:7},(_,i)=>addDays(start,i))}};
+const rngLabel=(a,b)=>a.slice(8)+'.'+a.slice(5,7)+'–'+b.slice(8)+'.'+b.slice(5,7);
 const cleanDates=a=>[...new Set((Array.isArray(a)?a:[]).filter(isoD))].sort().slice(-400);
 const withToday=a=>cleanDates([...(Array.isArray(a)?a:[]),ldate(Date.now())]);
 const dpwOf=v=>Number.isInteger(+v)&&+v>=1&&+v<=7?+v:3;
@@ -1994,7 +2010,7 @@ function fresh0(){
     inv:{barbell:false,dumbbells:false,pullup:false,bodyweight:true,bench:false,dips:false,kettlebell:false,bands:false,rack:false,smith:false,preacher:false,hyper:false,lat:false,row:false,cross:false,legpress:false,legext:false,legcurl:false,pecdeck:false,chestm:false,shoulderm:false,rowm:false,gravit:false,calfm:false,treadmill:false,bike:false,elliptical:false,rower:false,custom:[],barWeight:20,dbHandle:2,plates:{},step:2.5,maxWeight:20,dbMax:2},
     prog:{},history:[],apiKey:'',goal:'general',inventoryMode:null,homeInventory:null,gymInventory:null,bg:1,apiKeyVerified:false,wu:null,report:null,meas:[],day:1,yType:'rest',sinceRest:0,lastStrDay:-1,lastMuscles:[],splitIdx:0,mode:'auto',type:'strength',dayDone:false,quest:null,
     streak:0,totalQuests:0,tonnage:0,dayLog:[],mTrain:{},lastMeasTs:Date.now(),lastMeasDay:1,qi:0,
-    aiPending:false,xnames:{},techCache:{},sex:'m',age:null,fitness:'mid',injuries:[],examPostponedUntil:null,exerciseProfile:{},calibDismissed:false,scanSeen:false,dailyLog:{},dailyLogSince:Date.now(),weeklyReports:[],lastWeeklyAnalysisAt:null,weeklyLaterUntil:null,exerciseStats:{},benchmarks:{},rank:0,cls:null,exam:null,rankUp:null,daily:null,water:null,sound:true,daysPerWeek:3,trainedDates:[]};
+    aiPending:false,xnames:{},techCache:{},sex:'m',age:null,fitness:'mid',injuries:[],examPostponedUntil:null,exerciseProfile:{},calibDismissed:false,scanSeen:false,dailyLog:{},dailyLogSince:Date.now(),weeklyReports:[],lastWeeklyAnalysisAt:null,weeklyLaterUntil:null,exerciseStats:{},benchmarks:{},rank:0,cls:null,exam:null,rankUp:null,daily:null,water:null,sound:true,daysPerWeek:3,trainedDates:[],weekStartDay:defWeekStart()};
 }
 function demo(lang){
   const s={...fresh0(),...init0(),lang,inited:true,streak:2,totalQuests:2,tonnage:11040,dayLog:[{d:1,ton:5440},{d:2,ton:5600}],mTrain:{legs:1,chest:1},lastMeasDay:3,qi:nextQuote()};
@@ -2043,7 +2059,7 @@ function load(){
     const rank=Number.isInteger(s.rank)&&s.rank>=0&&s.rank<6?s.rank:rankIdx(+s.level||1);
     const toSec=e=>{if(!isTimedExercise(e))return e;const x=LIB.find(l=>l.n===e.n&&l.timed),u={...e,...TIMED};
       return x&&!e.fin&&e.done==null&&!e.sets&&e.r<10?{...u,s:x.s,r:e.light?Math.max(5,Math.round(x.r*0.6)):x.r}:u};
-    return withProf({...d,...s,...normQuest({...s.quest,ex:s.quest.ex.map(toSec)},obj(s.xnames)),lang,inv,rank,exerciseStats:obj(s.exerciseStats),benchmarks:obj(s.benchmarks),techCache:obj(s.techCache),exerciseProfile:obj(s.exerciseProfile),calibDismissed:!!s.calibDismissed,scanSeen:!!s.scanSeen,dailyLog:obj(s.dailyLog),dailyLogSince:+s.dailyLogSince>0?+s.dailyLogSince:Date.now(),weeklyReports:Array.isArray(s.weeklyReports)?s.weeklyReports.filter(r=>r&&r.report!==undefined||r&&r.stats):[],lastWeeklyAnalysisAt:+s.lastWeeklyAnalysisAt>0?+s.lastWeeklyAnalysisAt:null,weeklyLaterUntil:+s.weeklyLaterUntil>0?+s.weeklyLaterUntil:null,sex:s.sex==='f'?'f':'m',examPostponedUntil:s.examPostponedUntil>0?+s.examPostponedUntil:null,age:s.age>=10&&s.age<=100?Math.floor(s.age):null,fitness:LEVELS.includes(s.fitness)?s.fitness:'mid',injuries:Array.isArray(s.injuries)?INJURIES.filter(k=>s.injuries.includes(k)):[],sound:s.sound!==false,daysPerWeek:dpwOf(s.daysPerWeek),trainedDates:Array.isArray(s.trainedDates)?cleanDates(s.trainedDates):seedDates(s.history),daily:s.daily&&typeof s.daily==='object'?s.daily:null,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
+    return withProf({...d,...s,...normQuest({...s.quest,ex:s.quest.ex.map(toSec)},obj(s.xnames)),lang,inv,rank,exerciseStats:obj(s.exerciseStats),benchmarks:obj(s.benchmarks),techCache:obj(s.techCache),exerciseProfile:obj(s.exerciseProfile),calibDismissed:!!s.calibDismissed,scanSeen:!!s.scanSeen,dailyLog:obj(s.dailyLog),dailyLogSince:+s.dailyLogSince>0?+s.dailyLogSince:Date.now(),weeklyReports:Array.isArray(s.weeklyReports)?s.weeklyReports.filter(r=>r&&r.report!==undefined||r&&r.stats):[],lastWeeklyAnalysisAt:+s.lastWeeklyAnalysisAt>0?+s.lastWeeklyAnalysisAt:null,weeklyLaterUntil:+s.weeklyLaterUntil>0?+s.weeklyLaterUntil:null,sex:s.sex==='f'?'f':'m',examPostponedUntil:s.examPostponedUntil>0?+s.examPostponedUntil:null,age:s.age>=10&&s.age<=100?Math.floor(s.age):null,fitness:LEVELS.includes(s.fitness)?s.fitness:'mid',injuries:Array.isArray(s.injuries)?INJURIES.filter(k=>s.injuries.includes(k)):[],sound:s.sound!==false,daysPerWeek:dpwOf(s.daysPerWeek),weekStartDay:wsdOf(s.weekStartDay),trainedDates:Array.isArray(s.trainedDates)?cleanDates(s.trainedDates):seedDates(s.history),daily:s.daily&&typeof s.daily==='object'?s.daily:null,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
   }catch(e){return init()}
 }
 const rankOf=l=>l<5?'E':l<10?'D':l<20?'C':l<30?'B':l<45?'A':'S';
@@ -2152,17 +2168,20 @@ const weekStats=(S,now=Date.now())=>{
   const ex=Object.values(c.ex).sort((a,b)=>b.vol-a.vol).slice(0,8).map(x=>{const y=p.ex[x.n];return {n:x.n,maxW:x.maxW,best:x.best,e1:r1(x.e1),pMaxW:y?y.maxW:null,pBest:y?y.best:null,pE1:y&&y.e1>0?r1(y.e1):null,dE1:y&&y.e1>0&&x.e1>0?r1(x.e1-y.e1):null,dReps:y?x.best-y.best:null}});
   const mini=Object.entries(S.dailyLog||{}).filter(([k])=>{const d=Date.parse(k+'T12:00:00');return d>now-WEEK_MS&&d<=now+DAY_MS}).reduce((a,[,v])=>a+(+v||0),0);
   // discipline: planned days (daysPerWeek) against the unique calendar days marked as trained in the last 7 local days
-  const tset=new Set(S.trainedDates||[]),td=ldate(now),dpw=dpwOf(S.daysPerWeek),trained=Array.from({length:7},(_,i)=>addDays(td,i-6)).filter(d=>tset.has(d)).length;
-  return {c:{workouts:c.workouts,ton:c.ton,rpe:c.rpe},p:{workouts:p.workouts,ton:p.ton,rpe:p.rpe},ex,dpw,trained,missed:Math.max(0,dpw-trained),restDays:7-trained,mini,miniDays:Math.max(0,Math.min(7,Math.floor((now-(S.dailyLogSince||now))/DAY_MS))),goal:goalOf(S),fitness:S.fitness,level:S.level,ts:now}};
+  // the week is the calendar week from weekStartDay; the current week may still be running, then only days that can no longer be made up count as missed
+  const tset=new Set(S.trainedDates||[]),td=ldate(now),dpw=dpwOf(S.daysPerWeek),wsd=wsdOf(S.weekStartDay),wr=getWeekRange(td,wsd),pr=getWeekRange(addDays(wr.start,-1),wsd),
+    elapsed=wr.days.filter(d=>d<=td).length,left=7-elapsed,trained=wr.days.filter(d=>tset.has(d)).length,ptrained=pr.days.filter(d=>tset.has(d)).length;
+  return {c:{workouts:c.workouts,ton:c.ton,rpe:c.rpe},p:{workouts:p.workouts,ton:p.ton,rpe:p.rpe},ex,dpw,wsd,wk:{s:wr.start,e:wr.end,ps:pr.start,pe:pr.end},left,trained,ptrained,missed:Math.max(0,dpw-trained-left),restDays:elapsed-trained,mini,miniDays:Math.max(0,Math.min(7,Math.floor((now-(S.dailyLogSince||now))/DAY_MS))),goal:goalOf(S),fitness:S.fitness,level:S.level,ts:now}};
 // verdict on discipline; reports saved before v1.7.0 have no plan numbers and get none
-const discOf=st=>st.dpw==null?null:st.missed>0?'missed':st.trained>=7&&st.dpw<=5?'over':st.restDays>0?'ok_rest':'ok_norest';
-const weekCtx=(st,lang)=>({period:'last 7 days vs the previous 7 days',...(st.dpw==null?{}:{discipline:{planned_days_per_week:st.dpw,trained_days_last7:st.trained,missed_days:st.missed,rest_days:st.restDays,verdict:discOf(st)}}),goal:st.goal,fitness_level:st.fitness,player_level:st.level,workouts:{last7:st.c.workouts,prev7:st.p.workouts},tonnage_kg:{last7:st.c.ton,prev7:st.p.ton},rpe_last7:st.c.rpe,rpe_prev7:st.p.rpe,mini_quests:{done_last7:st.mini,days_tracked:st.miniDays,note:st.miniDays<7?'tracking started recently (v1.6.0); missing older days are NOT a failure':'7 days tracked'},
+const discOf=st=>st.dpw==null?null:st.missed>0?'missed':st.left>0?'in_progress':st.trained>=7&&st.dpw<=5?'over':st.restDays>0?'ok_rest':'ok_norest';
+const wkLabel=st=>st.wk?rngLabel(st.wk.s,st.wk.e):'';
+const weekCtx=(st,lang)=>({period:'last 7 days vs the previous 7 days',...(st.dpw==null?{}:{discipline:{planned_days_per_week:st.dpw,trained_days_this_week:st.trained,missed_days:st.missed,rest_days:st.restDays,days_left_in_week:st.left||0,week_starts_on:st.wsd==='sun'?'sunday':'monday',week_range:st.wk?{start:st.wk.s,end:st.wk.e,previous_start:st.wk.ps,previous_end:st.wk.pe}:null,previous_week_trained_days:st.ptrained??null,verdict:discOf(st)}}),goal:st.goal,fitness_level:st.fitness,player_level:st.level,workouts:{last7:st.c.workouts,prev7:st.p.workouts},tonnage_kg:{last7:st.c.ton,prev7:st.p.ton},rpe_last7:st.c.rpe,rpe_prev7:st.p.rpe,mini_quests:{done_last7:st.mini,days_tracked:st.miniDays,note:st.miniDays<7?'tracking started recently (v1.6.0); missing older days are NOT a failure':'7 days tracked'},
   exercises:st.ex.map(x=>({name:I18N[lang].ex[x.n]?.n||x.n,max_weight_kg:x.maxW,prev_max_weight_kg:x.pMaxW,best_reps:x.best,prev_best_reps:x.pBest,e1rm_kg:x.e1,prev_e1rm_kg:x.pE1,e1rm_delta_kg:x.dE1}))});
 const tlang=(lang,k,v)=>{const s=I18N[lang][k]??I18N.ru[k]??k;return v?s.replace(/\{(\w+)\}/g,(m,x)=>v[x]??m):s};
 const exNm=(lang,id)=>I18N[lang].ex[id]?.n||(String(id).startsWith('cu|')?String(id).split('|')[2]:id);
 // local analytics: the same report structure, built only from the real numbers
 function localWeekly(st,lang){
-  const L=(k,v)=>tlang(lang,k,v),{c,p}=st,wins=[],stalls=[],recs=[],pct=p.ton>0?Math.round((c.ton-p.ton)/p.ton*100):null,rn=c.rpe.easy+c.rpe.ok+c.rpe.max,dk=discOf(st),dv={t:st.trained,p:st.dpw,m:st.missed,r:st.restDays};
+  const L=(k,v)=>tlang(lang,k,v),{c,p}=st,wins=[],stalls=[],recs=[],pct=p.ton>0?Math.round((c.ton-p.ton)/p.ton*100):null,rn=c.rpe.easy+c.rpe.ok+c.rpe.max,dk=discOf(st),dv={t:st.trained,p:st.dpw,m:st.missed,r:st.restDays,w:wkLabel(st),l:st.left||0};
   if(!c.workouts)return {headline:L('lw_h_none'),summary:L('lw_s_none',{pn:p.workouts}),wins:[],stalls:[L('lw_none_stall'),...(dk==='missed'?[L('lw_disc_miss',dv)]:[])],recommendations:[L('lw_rec_start'),L('lw_rec_meas')]};
   if(pct!=null&&pct>=5)wins.push(L('lw_win_ton',{a:p.ton,b:c.ton,p:pct}));
   st.ex.forEach(x=>{const nm=exNm(lang,x.n);
@@ -2183,7 +2202,7 @@ function localWeekly(st,lang){
   if(!recs.length)recs.push(L('lw_rec_keep'));
   if(recs.length<2)recs.push(L('lw_rec_meas'));
   const first=!p.workouts&&st.ex.every(x=>x.pE1==null&&x.pBest==null);
-  return {headline:L(dk==='missed'?'lw_h_miss':dk==='over'?'lw_h_over':dk==='ok_rest'&&wins.length>=stalls.length?'lw_h_ok':first?'lw_h_first':wins.length>stalls.length?'lw_h_up':stalls.length>wins.length?'lw_h_flat':'lw_h_mix',dv),summary:L('lw_sum',{n:c.workouts,t:c.ton,pn:p.workouts,pt:p.ton})+(dk?' '+L('lw_sum_disc',dv):''),wins:wins.slice(0,4),stalls:stalls.slice(0,4),recommendations:recs.slice(0,3)}}
+  return {headline:L(dk==='missed'?'lw_h_miss':dk==='over'?'lw_h_over':dk==='ok_rest'&&wins.length>=stalls.length?'lw_h_ok':first?'lw_h_first':wins.length>stalls.length?'lw_h_up':stalls.length>wins.length?'lw_h_flat':'lw_h_mix',dv),summary:L('lw_sum',{n:c.workouts,t:c.ton,pn:p.workouts,pt:p.ton})+(dk?' '+L(dk==='in_progress'?'lw_sum_prog':'lw_sum_disc',dv):''),wins:wins.slice(0,4),stalls:stalls.slice(0,4),recommendations:recs.slice(0,3)}}
 // separate compact Gemini request (same model chain as the technique request)
 async function askWeekly(key,ctx,lang,signal){
   const S_={type:'STRING'},list=(a,b)=>({type:'ARRAY',items:S_,minItems:a,maxItems:b});
@@ -2212,7 +2231,7 @@ async function askWeekly(key,ctx,lang,signal){
 }
 function WeeklyView({r,st}){
   const sec=(k,items,empty)=>html`<div><div class="text-cyan-300 font-bold mt-3 mb-1">${t(k)}</div>${items.length?html`<ul class="list-disc pl-4 space-y-1" data-wa=${k}>${items.map((s,i)=>html`<li key=${i}>${s}</li>`)}</ul>`:html`<div class="text-slate-400" data-wa=${k}>${t(empty)}</div>`}</div>`;
-  return html`<div class="text-xs text-slate-200 text-left" data-weekly-report><div class="font-bold text-violet-200 text-sm" data-wa-headline>${r.headline}</div><div class="mt-1" data-wa-summary>${r.summary}</div>${sec('wa_wins',r.wins,'wa_nowins')}${sec('wa_stalls',r.stalls,'wa_nostalls')}${sec('wa_recs',r.recommendations,'wa_norecs')}${st&&st.miniDays<7&&!/1\.6\.0/.test([r.headline,r.summary,...r.wins,...r.stalls,...r.recommendations].join(' '))&&html`<div class="text-[11px] text-slate-400 mt-3" data-wa-mini>${t('wa_mini',{d:st.miniDays})}</div>`}</div>`;
+  return html`<div class="text-xs text-slate-200 text-left" data-weekly-report>${st&&st.wk&&html`<div class="text-[10px] text-slate-400 mb-1" data-wa-week>${t('wa_week',{r:wkLabel(st),d:t(st.wsd==='sun'?'wsd_sun':'wsd_mon')})}</div>`}<div class="font-bold text-violet-200 text-sm" data-wa-headline>${r.headline}</div><div class="mt-1" data-wa-summary>${r.summary}</div>${sec('wa_wins',r.wins,'wa_nowins')}${sec('wa_stalls',r.stalls,'wa_nostalls')}${sec('wa_recs',r.recommendations,'wa_norecs')}${st&&st.miniDays<7&&!/1\.6\.0/.test([r.headline,r.summary,...r.wins,...r.stalls,...r.recommendations].join(' '))&&html`<div class="text-[11px] text-slate-400 mt-3" data-wa-mini>${t('wa_mini',{d:st.miniDays})}</div>`}</div>`;
 }
 function WeeklyModal({m,onClose,onRetry,onLocal}){
   return html`<div id="weekly-modal" role="dialog" aria-modal="true" class="ov z-[75]"><div class="pn pv mc max-w-md">
@@ -2331,19 +2350,19 @@ function RankUp({S,up}){
 // Training calendar: the week (Mon-Sun) or the whole month, local dates; today is marked automatically when a quest is finished,
 // any past or today's day can be toggled by hand, the future cannot
 function TrainCal({S,up,onWeekly,compact}){
-  const [mode,setMode]=useState(compact?'week':'month'),[off,setOff]=useState(0),td=today(),set=new Set(S.trainedDates||[]),dpw=S.daysPerWeek||3,dow=D().cal_dow;
-  const wk0=mondayOf(td),trainedWk=Array.from({length:7},(_,i)=>addDays(wk0,i)).filter(d=>set.has(d)).length;
+  const [mode,setMode]=useState(compact?'week':'month'),[off,setOff]=useState(0),td=today(),set=new Set(S.trainedDates||[]),dpw=S.daysPerWeek||3,wsd=wsdOf(S.weekStartDay),d0=D().cal_dow,dow=wsd==='sun'?[d0[6],...d0.slice(0,6)]:d0;
+  const wr=getWeekRange(td,wsd),trainedWk=wr.days.filter(d=>set.has(d)).length;
   const fmtD=(s,o)=>dateAt(s).toLocaleDateString(locale(),o);
   let days,label,ym=null;
-  if(mode==='week'){const m=addDays(wk0,off*7);days=Array.from({length:7},(_,i)=>addDays(m,i));label=fmtD(days[0],{day:'numeric',month:'short'})+' – '+fmtD(days[6],{day:'numeric',month:'short'})}
-  else{const b=dateAt(td);b.setDate(1);b.setMonth(b.getMonth()+off);const first=ldate(b.getTime()),L=new Date(b.getFullYear(),b.getMonth()+1,0).getDate(),cells=Math.ceil(((b.getDay()+6)%7+L)/7)*7;ym=first.slice(0,7);
-    days=Array.from({length:cells},(_,i)=>addDays(mondayOf(first),i));label=b.toLocaleDateString(locale(),{month:'long',year:'numeric'})}
+  if(mode==='week'){days=getWeekRange(addDays(wr.start,off*7),wsd).days;label=fmtD(days[0],{day:'numeric',month:'short'})+' – '+fmtD(days[6],{day:'numeric',month:'short'})}
+  else{const b=dateAt(td);b.setDate(1);b.setMonth(b.getMonth()+off);const first=ldate(b.getTime()),L=new Date(b.getFullYear(),b.getMonth()+1,0).getDate(),fw=getWeekRange(first,wsd),cells=Math.ceil((fw.days.indexOf(first)+L)/7)*7;ym=first.slice(0,7);
+    days=Array.from({length:cells},(_,i)=>addDays(fw.start,i));label=b.toLocaleDateString(locale(),{month:'long',year:'numeric'})}
   const toggle=d=>{if(d>td)return;up(s=>{const a=cleanDates(s.trainedDates);return {trainedDates:a.includes(d)?a.filter(x=>x!==d):cleanDates([...a,d])}})};
   const nav=(d)=>setOff(o=>Math.min(0,Math.max(-120,o+d))),sw=k=>{setMode(k);setOff(0)};
   return html`<div class="pn pv p-3 mb-4" data-cal=${mode}>
     <div class="flex justify-between items-center gap-2 mb-1"><div class="font-bold text-cyan-300 glow text-sm">${t('cal_title')}</div>
       <div class="grid grid-cols-2 gap-1 shrink-0">${['week','month'].map(k=>html`<button type="button" key=${k} data-cal-mode=${k} aria-pressed=${mode===k} class=${'btn !px-2 !py-0.5 text-[10px] '+(mode===k?'btnp':'')} onClick=${()=>sw(k)}>${t('cal_'+k)}</button>`)}</div></div>
-    <div class=${'text-xs font-bold mb-2 '+(trainedWk>=dpw?'text-emerald-300':'text-violet-200')} data-cal-count>${t('cal_count',{a:trainedWk,b:dpw})}</div>
+    <div class=${'text-xs font-bold mb-2 '+(trainedWk>=dpw?'text-emerald-300':'text-violet-200')} data-cal-count data-week=${wr.start+'/'+wr.end}>${t('cal_count',{a:trainedWk,b:dpw})}<span class="font-normal text-slate-400" data-cal-range> · ${rngLabel(wr.start,wr.end)}</span></div>
     <div class="flex items-center justify-between gap-2 mb-2"><button type="button" class="btn !px-3 !py-1 text-xs" data-act="cal-prev" aria-label=${t('cal_prev')} onClick=${()=>nav(-1)}>‹</button><div class="text-xs text-slate-200 text-center capitalize" data-cal-label>${label}</div><button type="button" class="btn !px-3 !py-1 text-xs" data-act="cal-next" aria-label=${t('cal_next')} disabled=${off>=0} onClick=${()=>nav(1)}>›</button></div>
     <div class="grid grid-cols-7 gap-1 text-center text-[10px] text-slate-400 mb-1">${dow.map(x=>html`<div key=${x}>${x}</div>`)}</div>
     <div class="grid grid-cols-7 gap-1">${days.map(d=>{const on=set.has(d),fut=d>td,out=ym&&d.slice(0,7)!==ym;
@@ -2351,6 +2370,8 @@ function TrainCal({S,up,onWeekly,compact}){
     <div class="text-[10px] text-slate-500 mt-2">${t('cal_hint')}</div>
     ${onWeekly&&html`<button type="button" class="btn w-full text-xs mt-3" data-act="cal-weekly" onClick=${onWeekly}>${t('wa_btn')}</button>`}</div>`;
 }
+// "Week starts on": the same switch in the wizard, the Scanner and Settings
+const WeekStartSw=({S,up,attr})=>{const cur=wsdOf(S.weekStartDay);return html`<div data-wsd-box><div class="text-xs text-slate-400 mb-1">${t('wsd_title')}</div><div class="grid grid-cols-2 gap-1">${['sun','mon'].map(k=>html`<button type="button" key=${k} ...${{[attr]:k}} aria-pressed=${cur===k} class=${'btn !px-1 text-xs '+(cur===k?'btnp':'')} onClick=${()=>up({weekStartDay:k})}>${t('wsd_'+k)}</button>`)}</div></div>`};
 // test button: plays the real 5-4-3-2-1 + final signal at once (respects the sound switch)
 function CountdownTest({S,say}){
   const [n,setN]=useState(null);useEffect(()=>()=>stopBeeps(),[]);
@@ -2598,6 +2619,7 @@ function Scanner({S,up,say}){
         <label class="text-xs text-slate-400">${t('pf_age')}<input inputmode="numeric" data-age value=${ageTxt} onInput=${e=>setAge(e.target.value)}/></label></div>
       <div class="text-xs text-slate-400 mb-1">${t('pf_level')}</div><div class="grid grid-cols-3 gap-1">${LEVELS.map(k=>chip(S.fitness===k,t('pf_'+k),['data-fit',k],()=>setProf({fitness:k})))}</div><div class="text-[11px] text-slate-500 mt-1 mb-3">${t('pf_note_'+S.fitness)}</div>
       <div class="text-xs text-slate-400 mb-1">${t('dpw_title')}</div><div class="grid grid-cols-7 gap-1" data-dpw-box>${[1,2,3,4,5,6,7].map(n=>chip(S.daysPerWeek===n,String(n),['data-dpw',n],()=>up({daysPerWeek:n})))}</div><div class="text-[11px] text-slate-500 mt-1 mb-3">${t('dpw_note')}</div>
+      <div class="mb-3"><${WeekStartSw} S=${S} up=${up} attr="data-wsd"/></div>
       <div class="text-xs text-slate-400 mb-1">${t('pf_inj')}</div><div class="grid grid-cols-2 gap-1">${INJURIES.map(k=>chip(S.injuries.includes(k),t('inj_'+k),['data-injury',k],()=>setProf({injuries:S.injuries.includes(k)?S.injuries.filter(x=>x!==k):[...S.injuries,k]})))}</div></div>
     ${wk&&html`<${WkBox} w=${weekly(wk[0],wk[1])}/>`}
     <details class='pn pv p-3 mb-4 text-xs' id='why-meas' open=${firstView}><summary class='cursor-pointer text-cyan-200 font-bold'>${t('sc_why_title')}</summary><div class='mt-2 text-slate-300'>${t('sc_why')}</div></details>
@@ -2684,6 +2706,7 @@ function Settings({S,up,say,busy,genAI,verifyKey,exportData,importData,upd,lc,ch
     <div class="pn p-3 mb-4" id="lang-settings"><${LangSw} lang=${S.lang} up=${up}/></div>
     <div class="font-bold tracking-widest text-cyan-300 glow mb-3">${t('set_player')}</div>
     <div class="pn p-4 mb-4"><label class="text-xs text-slate-400">${t('set_name')}<input maxLength="30" placeholder=${t('hunter')} value=${S.name||''} onInput=${e=>up({name:e.target.value})}/></label></div>
+    <div class="pn p-3 mb-4" id="set-week"><div class="text-xs text-slate-400 mb-1">${t('dpw_title')}</div><div class="grid grid-cols-7 gap-1 mb-3">${[1,2,3,4,5,6,7].map(n=>html`<button type="button" key=${n} data-dpw=${n} aria-pressed=${S.daysPerWeek===n} class=${'btn !px-1 text-xs '+(S.daysPerWeek===n?'btnp':'')} onClick=${()=>up({daysPerWeek:n})}>${n}</button>`)}</div><${WeekStartSw} S=${S} up=${up} attr="data-wsd"/></div>
     <button type="button" class=${'btn w-full mb-4 text-xs flex justify-between gap-2 '+(S.sound?'btng':'')} data-act="sound-set" aria-pressed=${S.sound} onClick=${()=>{unlockAudio();up({sound:!S.sound})}}><span>${t('snd')}</span><span>${S.sound?'✓':'✕'}</span></button>
     <${CountdownTest} S=${S} say=${say}/>
     <div class="font-bold tracking-widest text-cyan-300 glow mb-3">${t('set_ai')}</div>
@@ -2706,7 +2729,7 @@ function Settings({S,up,say,busy,genAI,verifyKey,exportData,importData,upd,lc,ch
 }
 
 function Wizard({base,onDone,lang,up}){
-  const [st,setSt]=useState(0),[f,setF]=useState({name:'',h:'',w:'',c:'',t:'',b:'',th:'',n:''}),[inv,setI]=useState(base),[err,setErr]=useState(false),[dpw,setDpw]=useState(3);
+  const [st,setSt]=useState(0),[f,setF]=useState({name:'',h:'',w:'',c:'',t:'',b:'',th:'',n:''}),[inv,setI]=useState(base),[err,setErr]=useState(false),[dpw,setDpw]=useState(3),[wsd,setWsd]=useState(defWeekStart());
   useEffect(()=>{toTop()},[st]);
   const setInv=p=>setI(v=>patchInv(v,p));
   const last=inv.barbell||inv.dumbbells?2:1,num=k=>parseFloat(String(f[k]).replace(',','.'));
@@ -2714,14 +2737,14 @@ function Wizard({base,onDone,lang,up}){
     if(st===0&&!(num('h')>0&&num('w')>0)){setErr(true);return}
     setErr(false);
     if(st<last){setSt(st+1);return}
-    const m={d:new Date().toLocaleDateString('ru-RU')};MF.forEach(k=>{m[k]=num(k)>0?num(k):null});onDone({m,inv,name:String(f.name||'').trim().slice(0,30),dpw});
+    const m={d:new Date().toLocaleDateString('ru-RU')};MF.forEach(k=>{m[k]=num(k)>0?num(k):null});onDone({m,inv,name:String(f.name||'').trim().slice(0,30),dpw,wsd});
   };
   return html`<div class='max-w-md mx-auto px-4 pt-6 pb-10'>
     <div class='flex justify-between items-center gap-2 mb-3'><div class='text-[11px] text-slate-500'>${t('wz_step',{a:st+1,b:last+1})}</div><${LangSw} lang=${lang} up=${up} sm=${true}/></div>
     ${st===0&&html`<div>
       <div class='pn pv p-4 mb-4 text-sm text-violet-100 glow'>${t('sys')}${t('wz_hello')}</div>
       <label class='text-xs text-slate-400 block mb-3'>${t('set_name')}<input maxLength='30' placeholder=${t('hunter')} value=${f.name} onInput=${e=>setF({...f,name:e.target.value})}/><span class='text-[10px] text-slate-500 block mt-1'>${t('wz_nameHint')}</span></label><div class='grid grid-cols-2 gap-3'>${MF.map(k=>html`<label key=${k} class='text-xs text-slate-400'>${t('mf_'+k)}, ${unit(k)}${!['h','w'].includes(k)&&html` <span class='text-slate-500'>(${t('optional')})</span>`}<input inputmode='decimal' value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/><span class='text-[10px] text-slate-500 block mt-1'>${t('mfh_'+k)}</span></label>`)}</div><div class='text-[11px] text-slate-400 mt-3' id='wz-optional'>${t('wz_optional')}</div><${Anthro} v=${f}/>
-      <div class='pn pv p-3 mt-4' id='wz-days'><div class='text-xs text-cyan-200 font-bold mb-2'>${t('dpw_title')}</div><div class='grid grid-cols-7 gap-1'>${[1,2,3,4,5,6,7].map(n=>html`<button type='button' key=${n} data-wz-dpw=${n} aria-pressed=${dpw===n} class=${'btn !px-1 text-xs '+(dpw===n?'btnp':'')} onClick=${()=>setDpw(n)}>${n}</button>`)}</div><div class='text-[11px] text-slate-400 mt-2'>${t('dpw_wz')}</div></div></div>`}
+      <div class='pn pv p-3 mt-4' id='wz-days'><div class='text-xs text-cyan-200 font-bold mb-2'>${t('dpw_title')}</div><div class='grid grid-cols-7 gap-1'>${[1,2,3,4,5,6,7].map(n=>html`<button type='button' key=${n} data-wz-dpw=${n} aria-pressed=${dpw===n} class=${'btn !px-1 text-xs '+(dpw===n?'btnp':'')} onClick=${()=>setDpw(n)}>${n}</button>`)}</div><div class='text-[11px] text-slate-400 mt-2 mb-3'>${t('dpw_wz')}</div><${WeekStartSw} S=${{weekStartDay:wsd}} up=${p=>setWsd(p.weekStartDay)} attr='data-wz-wsd'/></div></div>`}
     ${st===1&&html`<${Inventory} S=${{inv}} setInv=${setInv} part='eq'/>`}
     ${st===2&&html`<${Inventory} S=${{inv}} setInv=${setInv} part='plates'/>`}
     ${err&&html`<div class='text-xs text-rose-300 mt-3'>${t('wz_fill')}</div>`}
@@ -2879,7 +2902,7 @@ function App(){
   };
   const reset=()=>{setS(demo(S.lang));setTab(0);say(t('sys')+t('demoDone'))};
   const resetAll=()=>{setS(init(S.lang));setTab(0)};
-  const finishInit=({m,inv,name,dpw})=>{const n={...S,name,daysPerWeek:dpwOf(dpw),inited:true,inv,homeInventory:null,gymInventory:null,inventoryMode:null,meas:[m],lastMeasTs:Date.now(),lastMeasDay:1,qi:nextQuote()};n.quest=build(n,n.type);setS(n);if(canAI(n))runAI(n,false)};
+  const finishInit=({m,inv,name,dpw,wsd})=>{const n={...S,name,daysPerWeek:dpwOf(dpw),weekStartDay:wsdOf(wsd),inited:true,inv,homeInventory:null,gymInventory:null,inventoryMode:null,meas:[m],lastMeasTs:Date.now(),lastMeasDay:1,qi:nextQuote()};n.quest=build(n,n.type);setS(n);if(canAI(n))runAI(n,false)};
   if(!S.inited)return html`<${React.Fragment}><${Pirate}/>${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}<${Wizard} base=${S.inv} onDone=${finishInit} lang=${S.lang} up=${up}/><//>`;
   const T=[['tab_quest','target'],['tab_scan','scan'],['tab_inv','pack'],['tab_set','cpu'],['tab_stats','chart']];
   return html`<${React.Fragment}><${Pirate}/><div class="max-w-md mx-auto px-4 pt-4 pb-28">
