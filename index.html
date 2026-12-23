@@ -53,6 +53,10 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 .unx:active{color:#fb7185;background:rgba(244,63,94,.14)}
 .unx{position:relative}.unx::after{content:'';position:absolute;inset:-8px}
 .tap{min-height:44px;min-width:44px}
+/* 6-tab bar: compact labels that never overflow a 360 px screen */
+.navb{min-width:0;padding-left:1px;padding-right:1px}
+.navl{display:block;max-width:100%;font-size:10px;line-height:1.1;letter-spacing:-.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:370px){.navl{font-size:9px;letter-spacing:-.05em}}
 .unx:focus-visible{outline:1px solid rgba(251,113,133,.7)}
 /* compact rest bar at the top: inter-exercise rest and a minimized rest card share it */
 .rbar{position:fixed;left:0;right:0;top:0;z-index:45;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));pointer-events:none;animation:sl .25s ease-out}
@@ -71,7 +75,7 @@ const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
 // two tabs: every real write bumps REV; a tab that sees a newer REV from elsewhere stops saving until the player chooses
 const REV=KEY+'-rev',PRE=KEY+'-pre-i18n',PRE_SEEN=PRE+'-seen',PRE_DAYS=30,ADOPT_MS=1500;
-const APP_VERSION="1.8.0",LUC='lastUpdateCheck';
+const APP_VERSION="1.9.0",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
@@ -85,7 +89,9 @@ minus:'<path d="M5 12h14"/>',
 zap:'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
 rot:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
 up:'<path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/>',
-chart:'<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>'};
+chart:'<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'};
 const Ic=({n,c})=>html`<svg class=${c||'w-5 h-5'} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" dangerouslySetInnerHTML=${{__html:IC[n]}}/>`;
 
 // UI texts: I18N_RU and I18N_EN come from i18n.ru.js / i18n.en.js (loaded before this script)
@@ -640,7 +646,7 @@ function fresh0(){
     inv:{barbell:false,dumbbells:false,pullup:false,bodyweight:true,bench:false,dips:false,kettlebell:false,bands:false,rack:false,smith:false,preacher:false,hyper:false,lat:false,row:false,cross:false,legpress:false,legext:false,legcurl:false,pecdeck:false,chestm:false,shoulderm:false,rowm:false,gravit:false,calfm:false,treadmill:false,bike:false,elliptical:false,rower:false,custom:[],barWeight:20,dbHandle:2,plates:{},step:2.5,maxWeight:20,dbMax:2},
     prog:{},history:[],apiKey:'',goal:'general',inventoryMode:null,homeInventory:null,gymInventory:null,bg:1,apiKeyVerified:false,wu:null,report:null,meas:[],day:1,yType:'rest',sinceRest:0,lastStrDay:-1,lastMuscles:[],splitIdx:0,mode:'auto',type:'strength',dayDone:false,quest:null,
     streak:0,totalQuests:0,tonnage:0,dayLog:[],mTrain:{},lastMeasTs:Date.now(),lastMeasDay:1,qi:0,
-    aiPending:false,xnames:{},techCache:{},sex:'m',age:null,fitness:'mid',injuries:[],examPostponedUntil:null,exerciseProfile:{},calibDismissed:false,scanSeen:false,dailyLog:{},dailyLogSince:Date.now(),weeklyReports:[],lastWeeklyAnalysisAt:null,weeklyLaterUntil:null,exerciseStats:{},benchmarks:{},rank:0,cls:null,exam:null,rankUp:null,daily:null,water:null,sound:true,daysPerWeek:3,trainedDates:[],weekStartDay:defWeekStart()};
+    aiPending:false,xnames:{},techCache:{},sex:'m',age:null,fitness:'mid',injuries:[],examPostponedUntil:null,exerciseProfile:{},calibDismissed:false,scanSeen:false,dailyLog:{},dailyLogSince:Date.now(),weeklyReports:[],lastWeeklyAnalysisAt:null,weeklyLaterUntil:null,exerciseStats:{},benchmarks:{},rank:0,cls:null,exam:null,rankUp:null,daily:null,water:null,sound:true,daysPerWeek:3,trainedDates:[],weekStartDay:defWeekStart(),avatarId:null,profileReport:null};
 }
 function demo(lang){
   const s={...fresh0(),...init0(),lang,inited:true,streak:2,totalQuests:2,tonnage:11040,dayLog:[{d:1,ton:5440},{d:2,ton:5600}],mTrain:{legs:1,chest:1},lastMeasDay:3,qi:nextQuote()};
@@ -695,7 +701,7 @@ function load(){
     const rank=Number.isInteger(s.rank)&&s.rank>=0&&s.rank<6?s.rank:rankIdx(+s.level||1);
     const toSec=e=>{if(!isTimedExercise(e))return e;const x=LIB.find(l=>l.n===e.n&&l.timed),u={...e,...TIMED};
       return x&&!e.fin&&e.done==null&&!e.sets&&e.r<10?{...u,s:x.s,r:e.light?Math.max(5,Math.round(x.r*0.6)):x.r}:u};
-    return withProf({...d,...s,...normQuest({...s.quest,ex:s.quest.ex.map(toSec)},obj(s.xnames)),lang,inv,rank,exerciseStats:obj(s.exerciseStats),benchmarks:obj(s.benchmarks),techCache:capTech(obj(s.techCache)),exerciseProfile:obj(s.exerciseProfile),calibDismissed:!!s.calibDismissed,scanSeen:!!s.scanSeen,dailyLog:obj(s.dailyLog),dailyLogSince:+s.dailyLogSince>0?+s.dailyLogSince:Date.now(),weeklyReports:Array.isArray(s.weeklyReports)?s.weeklyReports.filter(r=>r&&r.report!==undefined||r&&r.stats):[],lastWeeklyAnalysisAt:+s.lastWeeklyAnalysisAt>0?+s.lastWeeklyAnalysisAt:null,weeklyLaterUntil:+s.weeklyLaterUntil>0?+s.weeklyLaterUntil:null,sex:s.sex==='f'?'f':'m',examPostponedUntil:s.examPostponedUntil>0?+s.examPostponedUntil:null,age:s.age>=10&&s.age<=100?Math.floor(s.age):null,fitness:LEVELS.includes(s.fitness)?s.fitness:'mid',injuries:Array.isArray(s.injuries)?INJURIES.filter(k=>s.injuries.includes(k)):[],sound:s.sound!==false,daysPerWeek:dpwOf(s.daysPerWeek),weekStartDay:wsdOf(s.weekStartDay),trainedDates:Array.isArray(s.trainedDates)?cleanDates(s.trainedDates):seedDates(s.history),daily:s.daily&&typeof s.daily==='object'?s.daily:null,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
+    return withProf({...d,...s,...normQuest({...s.quest,ex:s.quest.ex.map(toSec)},obj(s.xnames)),lang,inv,rank,exerciseStats:obj(s.exerciseStats),benchmarks:obj(s.benchmarks),techCache:capTech(obj(s.techCache)),exerciseProfile:obj(s.exerciseProfile),calibDismissed:!!s.calibDismissed,scanSeen:!!s.scanSeen,dailyLog:obj(s.dailyLog),dailyLogSince:+s.dailyLogSince>0?+s.dailyLogSince:Date.now(),weeklyReports:Array.isArray(s.weeklyReports)?s.weeklyReports.filter(r=>r&&r.report!==undefined||r&&r.stats):[],lastWeeklyAnalysisAt:+s.lastWeeklyAnalysisAt>0?+s.lastWeeklyAnalysisAt:null,weeklyLaterUntil:+s.weeklyLaterUntil>0?+s.weeklyLaterUntil:null,sex:s.sex==='f'?'f':'m',examPostponedUntil:s.examPostponedUntil>0?+s.examPostponedUntil:null,age:s.age>=10&&s.age<=100?Math.floor(s.age):null,fitness:LEVELS.includes(s.fitness)?s.fitness:'mid',injuries:Array.isArray(s.injuries)?INJURIES.filter(k=>s.injuries.includes(k)):[],sound:s.sound!==false,daysPerWeek:dpwOf(s.daysPerWeek),weekStartDay:wsdOf(s.weekStartDay),trainedDates:Array.isArray(s.trainedDates)?cleanDates(s.trainedDates):seedDates(s.history),daily:s.daily&&typeof s.daily==='object'?s.daily:null,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,avatarId:typeof s.avatarId==='string'?s.avatarId:null,profileReport:pfValid(s.profileReport),dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
   }catch(e){return init()}
 }
 const rankOf=l=>l<5?'E':l<10?'D':l<20?'C':l<30?'B':l<45?'A':'S';
@@ -849,6 +855,54 @@ async function askWeekly(key,ctx,lang,signal){
   const r=await gemChain(key,{models:gModels(),prompt:I18N[lang].weekPrompt+JSON.stringify(ctx),schema,maxTokens:1200,signal,ms:TECH_TIMEOUT,parse});
   if(r.v)return r.v;throw Object.assign(r.last||new Error(t('err_noans')),{busy:!!r.busy});
 }
+// ---------- Profile: avatars, monthly AI dossier ----------
+// avatars live in assets/avatars (Cache First in sw.js, ~6 KB each); r = rank index that unlocks one. Ranks without art show a locked "soon" tile.
+const AVATARS=[['e_m',0],['e_f',0],['d_m',1],['d_f',1],['c_m',2],['c_f',2],['b_m',3],['b_f',3]].map(([id,r])=>({id,r,src:'assets/avatars/'+id+'.webp'}));
+const avOf=S=>AVATARS.find(a=>a.id===S.avatarId&&a.r<=S.rank)||AVATARS.filter(a=>a.r<=S.rank&&a.id.endsWith(S.sex==='f'?'_f':'_m')).pop()||AVATARS[0];
+const RANK_LV=[5,10,20,30,45]; // level that opens the exam for the next rank (same steps as rankOf)
+// one dossier per monthly cycle: unlocked by 2 measurements; after a success the next one needs a newer measurement AND PF_DAYS
+const PF_DAYS=28,PF_TIMEOUT=30000,PF_V=1;
+const pfValid=r=>r&&typeof r==='object'&&r.v===PF_V&&r.tr&&typeof r.tr==='object'&&Object.keys(r.tr).length&&+r.generatedAt>0?r:null;
+const pfKey=S=>'m'+S.meas.length+'-'+ldate(+S.lastMeasTs||Date.now());
+const pfState=(S,now=Date.now())=>{const n=S.meas.length,r=S.profileReport;
+  if(n<2)return {st:'locked',n,due:(+S.lastMeasTs||now)+MEAS_DAYS*DAY_MS};
+  if(r){const next=Math.max(r.generatedAt+PF_DAYS*DAY_MS,S.lastMeasTs>r.generatedAt?0:(+S.lastMeasTs||now)+MEAS_DAYS*DAY_MS);
+    if(now<r.generatedAt+PF_DAYS*DAY_MS||!(S.lastMeasTs>r.generatedAt))return {st:'done',next}}
+  return {st:'ready',key:pfKey(S)}};
+// stage results of the running cycle stay in memory, so a retry after an error goes on from the failed stage
+let PRS={key:null};
+const pfM=(m,S)=>m&&{date:m.d,height_cm:m.h,weight_kg:m.w,chest_cm:m.c,waist_cm:m.t,biceps_cm:m.b,thigh_cm:m.th,neck_cm:m.n,...(m.hp?{hips_cm:m.hp}:{}),bmi:anthro(m,{sex:S.sex,age:S.age}).ctx.bmi,body_fat_percent:anthro(m,{sex:S.sex,age:S.age}).ctx.body_fat_percent};
+const pfCtx1=S=>{const a=S.meas[S.meas.length-1],b=S.meas[S.meas.length-2],da=pdate(a.d),db=pdate(b.d);
+  return {sex:S.sex==='f'?'female':'male',age:S.age,current:pfM(a,S),previous:pfM(b,S),days_between:Number.isFinite(da-db)?Math.round((da-db)/DAY_MS):null}};
+const pfCtx2=S=>{const now=Date.now(),ts=S.history.map(hts).filter(Number.isFinite),rpe={easy:0,ok:0,max:0},from=ldate(now-27*DAY_MS);
+  S.history.forEach(h=>(h.ex||[]).forEach(e=>{if(e.rpe in rpe)rpe[e.rpe]++}));
+  return {workouts_total:Math.max(S.totalQuests||0,S.history.length),workouts_last_30_days:ts.filter(x=>x>now-30*DAY_MS).length,planned_days_per_week:dpwOf(S.daysPerWeek),trained_days_last_28:(S.trainedDates||[]).filter(d=>d>=from).length,current_streak_days:S.streak,
+    mode:withProf(S).inventoryMode==='gym'?'gym':'home',goal:S.goal,fitness_level:S.fitness,level:S.level,rank:RANKS[S.rank],player_class:S.cls,exam_benchmarks:Object.fromEntries(Object.entries(S.benchmarks||{}).map(([k,v])=>[exName(k),v])),rpe_counts:rpe,total_tonnage_kg:Math.round(S.tonnage||0),
+    progression:profileOf(S),working_weights:Object.fromEntries(Object.entries(S.prog||{}).slice(0,10).map(([k,v])=>[exName(k),{w:v.w,r:v.r}]))}};
+const PF_P1='You are a sports anthropometry analyst. Compare the current and the previous body measurements of the athlete. Reply ONLY with JSON for the schema: summary = 2-3 sentences with concrete numbers (deltas in kg and cm, BMI, body fat %); changes = 2-5 short facts with numbers; body_type = 2-5 words. Never invent numbers that are not in the data. Data: ';
+const PF_P2='You are a strength coach. From the training statistics describe the athlete\'s training style. Reply ONLY with JSON for the schema: summary = 2-3 sentences with numbers; strengths = 1-3 short items; weaknesses = 0-3 short items; style = 2-5 words. If the data is thin, say so instead of inventing. Data: ';
+const PF_P3='You calibrate the athlete\'s REAL power level against anime characters. Using the two summaries, the rank (E lowest .. S highest) and the level, pick ONE existing anime character whose physical strength and training level honestly match the athlete NOW. Scale: E = ordinary people or first-episode beginners; D = early-arc street fighters or rookies; C = capable trained fighters; B = strong professionals; A = elite fighters of their arc; S = top tier but never cosmic or god-level characters (no Saitama, Goku and the like). Never inflate a beginner. Prefer characters known for physical training. Reply ONLY with JSON: character, anime (title), power_note = 1 sentence why this level fits, with the athlete\'s numbers. Data: ';
+const pfSch=()=>{const S_={type:'STRING'},list=(a,b)=>({type:'ARRAY',items:S_,minItems:a,maxItems:b}),o=(p,req)=>({type:'OBJECT',properties:p,required:req||Object.keys(p)});
+  return [o({summary:S_,changes:list(1,5),body_type:S_}),o({summary:S_,strengths:list(0,3),weaknesses:list(0,3),style:S_}),o({character:S_,anime:S_,power_note:S_}),
+    o({title:S_,archetype:S_,description:S_,tags:list(2,4),anime:o({character:S_,anime:S_,comparison:S_})})]};
+const pfStr=v=>typeof v==='string'?v.trim():'',pfArr=(v,n)=>(Array.isArray(v)?v:[]).map(pfStr).filter(Boolean).slice(0,n);
+const pfParse=[raw=>{const o=gJSON(raw),d={summary:pfStr(o.summary),changes:pfArr(o.changes,5),body_type:pfStr(o.body_type)};if(!d.summary)throw 0;return d},
+  raw=>{const o=gJSON(raw),d={summary:pfStr(o.summary),strengths:pfArr(o.strengths,3),weaknesses:pfArr(o.weaknesses,3),style:pfStr(o.style)};if(!d.summary)throw 0;return d},
+  raw=>{const o=gJSON(raw),d={character:pfStr(o.character),anime:pfStr(o.anime),power_note:pfStr(o.power_note)};if(!d.character||!d.anime)throw 0;return d}];
+// the final dossier: strict JSON in the active language (Cyrillic only for RU)
+const pfFinal=(raw,lang)=>{const o=gJSON(raw),a=o.anime||{},d={title:pfStr(o.title),archetype:pfStr(o.archetype),description:pfStr(o.description),tags:pfArr(o.tags,4),anime:{character:pfStr(a.character),anime:pfStr(a.anime),comparison:pfStr(a.comparison)}};
+  if(!d.title||!d.description||d.tags.length<1||!d.anime.character||!d.anime.comparison||CYR.test(d.title+d.description+d.anime.comparison)!==(lang==='ru'))throw 0;return d};
+async function pfAsk(key,prompt,schema,maxTokens,parse,signal){const r=await gemChain(key,{models:gModels(),prompt,schema,maxTokens,signal,ms:PF_TIMEOUT,parse:raw=>{try{return parse(raw)}catch(e){console.error('[Gemini] bad profile response:',raw);throw Object.assign(new Error(t('err_nojson')),{parse:true})}}});
+  if(r.v)return r.v;throw Object.assign(r.last||new Error(t('err_noans')),{busy:!!r.busy})}
+// 4 requests: anthropometry -> training -> power calibration -> dossier; finished stages are reused by a retry in the same cycle
+async function profileRun(S,lang,signal,onStep){const key=S.apiKey.trim(),ck=pfKey(S),sch=pfSch();if(PRS.key!==ck)PRS={key:ck};
+  if(!PRS.s1){onStep(1);PRS.s1=await pfAsk(key,PF_P1+JSON.stringify(pfCtx1(S)),sch[0],700,pfParse[0],signal)}
+  if(!PRS.s2){onStep(2);PRS.s2=await pfAsk(key,PF_P2+JSON.stringify(pfCtx2(S)),sch[1],700,pfParse[1],signal)}
+  if(!PRS.s3){onStep(3);PRS.s3=await pfAsk(key,PF_P3+JSON.stringify({anthropometry:PRS.s1,training:PRS.s2,rank:RANKS[S.rank],level:S.level,fitness_level:S.fitness,workouts_total:Math.max(S.totalQuests||0,S.history.length)}),sch[2],500,pfParse[2],signal)}
+  onStep(4);return await pfAsk(key,I18N[lang].pf_final+JSON.stringify({player_name:(S.name||'').trim()||null,rank:RANKS[S.rank],level:S.level,player_class:clsTitle(S)||null,anthropometry:PRS.s1,training:PRS.s2,anime_match:PRS.s3}),sch[3],1200,raw=>pfFinal(raw,lang),signal)}
+// language switch after a success: one light translation of the saved dossier, the character stays the same
+const profileTr=(S,src,lang,signal)=>pfAsk(S.apiKey.trim(),I18N[lang].pf_tr+JSON.stringify(src),pfSch()[3],1200,raw=>{const d=pfFinal(raw,lang);d.anime.character=d.anime.character||src.anime.character;return d},signal);
+const pfErr=e=>e&&e.busy?t('pf_busy'):e&&e.timeout?t('ai_timeout'):(e instanceof TypeError||navigator.onLine===false)?t('tech_offline'):e&&e.parse?t('pf_badjson'):(e&&e.message)||t('err_noans');
 function WeeklyView({r,st}){
   const sec=(k,items,empty)=>html`<div><div class="text-cyan-300 font-bold mt-3 mb-1">${t(k)}</div>${items.length?html`<ul class="list-disc pl-4 space-y-1" data-wa=${k}>${items.map((s,i)=>html`<li key=${i}>${s}</li>`)}</ul>`:html`<div class="text-slate-400" data-wa=${k}>${t(empty)}</div>`}</div>`;
   return html`<div class="text-xs text-slate-200 text-left" data-weekly-report>${st&&st.wk&&html`<div class="text-[10px] text-slate-400 mb-1" data-wa-week>${t('wa_week',{r:wkLabel(st),d:t(st.wsd==='sun'?'wsd_sun':'wsd_mon')})}</div>`}<div class="font-bold text-violet-200 text-sm" data-wa-headline>${r.headline}</div><div class="mt-1" data-wa-summary>${r.summary}</div>${sec('wa_wins',r.wins,'wa_nowins')}${sec('wa_stalls',r.stalls,'wa_nostalls')}${sec('wa_recs',r.recommendations,'wa_norecs')}${st&&st.miniDays<7&&!/1\.6\.0/.test([r.headline,r.summary,...r.wins,...r.stalls,...r.recommendations].join(' '))&&html`<div class="text-[11px] text-slate-400 mt-3" data-wa-mini>${t('wa_mini',{d:st.miniDays})}</div>`}</div>`;
@@ -1026,7 +1080,7 @@ function RestBar({rest,label,onOpen,onPlus,onSkip}){const n=useTick(),rl=remOf(r
       <button type="button" class="btn tap !px-2 !py-1 text-[11px] shrink-0 whitespace-nowrap" data-act="rb-plus30" onClick=${onPlus}>${t('rb_plus30')}</button>
       <button type="button" class="unx" data-act="rb-skip" aria-label=${t('skipRest')} title=${t('skipRest')} onClick=${ev=>{ev.stopPropagation();onSkip()}}>✕</button></div>
     <div class="h-1 rounded bg-slate-800 overflow-hidden mt-1.5"><div class="h-full" data-rb-bar style=${{width:(rest.dur>0?Math.max(0,Math.min(100,(rest.end-n)/rest.dur*100)):0)+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)',transition:'width .25s linear'}}></div></div></div></div>`}
-function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown}){
+function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown,goProfile}){
   const [open,setOpen]=useState({}),[rest,setRest]=useState(null);useEffect(()=>{if(!rest||rest.min)return;const iv=setInterval(()=>setRest(r=>r&&{...r,qi:nextQuote(),bg:nextBg(),k:(r.k||0)+1,fact:(r.fact+1)%I18N.ru.waterFacts.length}),10000);return()=>clearInterval(iv)},[!rest,rest&&rest.min]);const due=Math.max(S.day-S.lastMeasDay,Math.floor((Date.now()-S.lastMeasTs)/864e5))>=MEAS_DAYS,weekSince=S.lastWeeklyAnalysisAt||(S.history.length?hts(S.history[0]):NaN),weekDue=S.history.length>0&&Number.isFinite(weekSince)&&Date.now()-weekSince>=WEEK_MS&&!(S.weeklyLaterUntil>Date.now()),q=S.quest,need=S.level*100,done=q.ex.filter(e=>e.done!=null).length;
   // detailed technique: shown from the quest or the shared cache, the network is used only when both are empty
   const [tui,setTui]=useState({}),[tm,setTm]=useState(null),tac=useRef(null);useEffect(()=>()=>tac.current?.abort(),[]);
@@ -1198,7 +1252,7 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown}){
     <div class="pn p-4 mb-4">
       <div class="flex justify-end -mt-2 -mr-1 mb-1"><${LangSw} lang=${S.lang} up=${up} sm=${true}/></div>
       <div class="flex items-center gap-4">
-        <div class="pn pv w-16 h-16 flex flex-col items-center justify-center"><div class="text-[10px] text-violet-300">${t('rank')}</div><div class="text-3xl font-black glow" data-rank>${RANKS[S.rank]}</div></div>
+        <button type="button" class="pn pv w-16 h-16 p-0 relative overflow-hidden shrink-0" data-act="go-profile" aria-label=${t('tab_prof')} onClick=${goProfile}><img src=${avOf(S).src} alt="" class="w-full h-full object-cover" data-head-avatar=${avOf(S).id}/><div class="absolute bottom-0 right-0 px-1.5 rounded-tl bg-slate-950/85 text-sm font-black glow leading-tight" data-rank>${RANKS[S.rank]}</div></button>
         <div class="flex-1"><div class="text-xs text-slate-400">${t('player',{n:(S.name||'').trim()||t('hunter')})}</div><div class="font-bold text-lg glow">${t('level',{n:S.level})}</div>${S.cls&&html`<div class="text-xs text-violet-300 font-bold" data-class>${clsTitle(S)}</div>`}
           <div class="h-2 mt-2 rounded bg-slate-800 overflow-hidden relative"><div class="h-full absolute left-0 top-0" data-xp-preview style=${{width:(Math.min(need,S.xp+pend)/need*100)+'%',background:'rgba(167,139,250,.4)'}}></div><div class="h-full absolute left-0 top-0" data-xp-bar style=${{width:(S.xp/need*100)+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)',boxShadow:'0 0 8px #22d3ee'}}></div></div>
           <div class="text-[11px] text-slate-400 mt-1">${S.xp} / ${need} XP${pend>0&&html` <span class="text-violet-300 font-bold" data-xp-pending>${t('xp_pending',{n:pend})}</span>`}</div></div>
@@ -1376,7 +1430,7 @@ function Settings({S,up,say,busy,genAI,verifyKey,exportData,importData,upd,lc,ch
     <button type="button" class=${'btn w-full mb-4 text-xs flex justify-between gap-2 '+(S.sound?'btng':'')} data-act="sound-set" aria-pressed=${S.sound} onClick=${()=>{unlockAudio();up({sound:!S.sound})}}><span>${t('snd')}</span><span>${S.sound?'✓':'✕'}</span></button>
     <${CountdownTest} S=${S} say=${say}/>
     <div class="font-bold tracking-widest text-cyan-300 glow mb-3">${t('set_ai')}</div>
-    <div class="pn pv p-4 mb-4">${ver?html`<div class="pn ok p-3 text-xs text-emerald-200">${t('sys')}${t('keyOk')}<button class="ml-3 text-[10px] text-slate-500 underline" onClick=${()=>up({apiKeyVerified:false,apiKey:''})}>${t('changeKey')}</button></div>`:html`<div><label class="text-xs text-slate-400">${t('keyLabel')}<input type="password" placeholder="AIza…" value=${S.apiKey} onInput=${e=>up({apiKey:e.target.value,apiKeyVerified:false})}/></label>
+    <div class="pn pv p-4 mb-4" id="api-key">${ver?html`<div class="pn ok p-3 text-xs text-emerald-200">${t('sys')}${t('keyOk')}<button class="ml-3 text-[10px] text-slate-500 underline" onClick=${()=>up({apiKeyVerified:false,apiKey:''})}>${t('changeKey')}</button></div>`:html`<div><label class="text-xs text-slate-400">${t('keyLabel')}<input type="password" placeholder="AIza…" value=${S.apiKey} onInput=${e=>up({apiKey:e.target.value,apiKeyVerified:false})}/></label>
       <div class="text-[11px] text-slate-500 mt-2">${t('keyNote')}</div><button class="btn w-full mt-3" disabled=${busy} onClick=${verifyKey}>${t('verify')}</button></div>`}
       <button class="btn btnp w-full mt-4 py-3 flex items-center justify-center gap-2" data-act="genai" disabled=${busy} onClick=${genAI}><${Ic} n="cpu"/>${t(busy?'thinking':'genAI')}</button></div>
     <div class="pn p-4 mb-4 text-xs"><div class="font-bold tracking-widest text-cyan-300 glow mb-2">${t('upd_title')}</div>
@@ -1416,6 +1470,62 @@ function Wizard({base,onDone,lang,up}){
     ${err&&html`<div class='text-xs text-rose-300 mt-3'>${t('wz_fill')}</div>`}
     <div class='flex gap-3 mt-5'>${st>0&&html`<button class='btn flex-1' onClick=${()=>setSt(st-1)}>${t('back')}</button>`}<button class='btn btnp flex-1 py-3' data-act="wz-next" disabled=${st===0&&!(num('h')>0&&num('w')>0)} onClick=${next}>${t(st<last?'next':'wz_finish')}</button></div></div>`;
 }
+// RPG progress window of the 4-stage assessment (it can be hidden, the run goes on)
+function PfWindow({pf,onHide,onRetry}){const st=Math.min(4,pf.step||1),done=pf.step>4,err=pf.ph==='err',pct=done?100:Math.round((st-1)/4*100+(err?0:12));
+  return html`<div class="ov z-[75]" id="pf-window" role="dialog" aria-modal="true"><div class="pn pv mc max-w-md">
+    <div class="mh"><div class="text-[11px] text-cyan-300 font-bold tracking-widest">${t('sys')}${t('pf_w_title')}</div>
+      <div class="font-bold text-violet-100 mt-2" data-pf-step=${st}>${done?t('pf_done'):t('pf_step',{n:st,x:t('pf_s'+st)})}</div></div>
+    <div class="mb"><div class="h-2 rounded bg-slate-800 overflow-hidden"><div class="h-full" data-pf-bar style=${{width:pct+'%',background:err?'#fb7185':'linear-gradient(90deg,#22d3ee,#a78bfa)',transition:'width .6s'}}></div></div>
+      <div class="grid grid-cols-4 gap-1 mt-2 text-[10px] text-center">${[1,2,3,4].map(n=>html`<div key=${n} class=${n<st||done?'text-emerald-300':n===st&&!err?'text-cyan-200 glow':n===st?'text-rose-300':'text-slate-500'}>${n<st||done?'✓':n===st&&err?'✕':n}</div>`)}</div>
+      <div class=${'text-xs mt-3 '+(err?'text-rose-200':'text-slate-300')} data-pf-status>${err?t('pf_err',{e:pf.err})+' '+t('pf_keep'):done?t('pf_done_d'):t('pf_st'+st)}</div></div>
+    <div class="mf"><div class=${err?'grid grid-cols-2 gap-2':''}>${err&&html`<button class="btn btnp tap text-xs" data-act="pf-retry" onClick=${onRetry}>${t('pf_retry')}</button>`}<button class="btn tap text-xs w-full" data-act="pf-hide" onClick=${onHide}>${t(err?'close':'pf_hide')}</button></div></div></div></div>`}
+function Profile({S,up,pf,onRun,onHide,ptr,onTr,goSettings}){
+  const hasKey=!!S.apiKey.trim(),st=pfState(S),r=S.profileReport,rep=r&&(r.tr[LANG]||null),src=r&&(r.tr[r.lang]||Object.values(r.tr)[0]),av=avOf(S),last=S.meas[S.meas.length-1],a=last?anthro(last,{sex:S.sex,age:S.age}):null,F=Number.isFinite;
+  // entering the tab: run the dossier when it is due (once per cycle); a failed run waits for the Retry button
+  useEffect(()=>{if(hasKey&&st.st==='ready'&&pf.ph==='idle')onRun()},[]);
+  useEffect(()=>{if(r&&!r.tr[LANG]&&hasKey&&!ptr)onTr()},[S.lang,!!r]);
+  const need=S.rank<5?RANK_LV[S.rank]:null,lvPct=need?Math.min(100,S.level/need*100):100;
+  const tile=(l,v,attr)=>html`<div class="pn p-2 text-center" ...${{[attr]:''}}><div class="text-[10px] text-slate-400">${l}</div><div class="text-sm font-bold text-cyan-100">${v}</div></div>`;
+  const avTile=(x,i)=>{const open=x.r<=S.rank,sel=open&&x.id===av.id;
+    return html`<button type="button" key=${x.id} data-av=${x.id} data-locked=${open?'0':'1'} aria-pressed=${sel} disabled=${!open} title=${open?'':t('pf_lock',{r:RANKS[x.r]})} onClick=${()=>up({avatarId:x.id})}
+      class=${'pn relative overflow-hidden p-0 aspect-square '+(sel?'ok':'')} style=${{borderWidth:sel?2:1}}>
+      <img src=${x.src} alt="" loading="lazy" class="w-full h-full object-cover" style=${open?null:{filter:'grayscale(1) brightness(.35)'}}/>
+      ${!open&&html`<div class="absolute inset-0 flex flex-col items-center justify-center text-slate-200"><${Ic} n="lock" c="w-5 h-5"/><div class="text-[9px] leading-tight mt-1 px-1 text-center">${t('pf_lock',{r:RANKS[x.r]})}</div></div>`}
+      ${sel&&html`<div class="absolute top-0 right-0 text-[10px] px-1 rounded-bl bg-emerald-600/80 text-white">✓</div>`}</button>`};
+  const soon=k=>html`<div key=${'soon'+k} class="pn relative aspect-square flex flex-col items-center justify-center text-slate-500" data-av-soon=${RANKS[k]}><${Ic} n="lock" c="w-5 h-5"/><div class="text-[9px] leading-tight mt-1 px-1 text-center">${t('pf_lock',{r:RANKS[k]})}</div><div class="text-[9px] text-slate-600">${t('pf_soon')}</div></div>`;
+  const grid=[0,1,2,3,4,5].flatMap(k=>{const l=AVATARS.filter(x=>x.r===k);return l.length?l.map(avTile):[soon(k)]});
+  const running=pf.ph==='run',err=pf.ph==='err';
+  const aiBody=!hasKey?html`<div data-pf-nokey><div class="text-xs text-slate-300 mb-3">${t('pf_nokey')}</div><button class="btn btnp tap w-full text-xs" data-act="pf-key" onClick=${goSettings}>${t('pf_tokey')}</button></div>`
+    :running?html`<div data-pf-running><div class="text-xs text-cyan-200 mb-2">${t('pf_step',{n:Math.min(4,pf.step||1),x:t('pf_s'+Math.min(4,pf.step||1))})}</div><div class="h-1.5 rounded bg-slate-800 overflow-hidden"><div class="h-full" style=${{width:Math.round((Math.min(4,pf.step||1)-1)/4*100+12)+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)'}}></div></div>${!pf.open&&html`<button class="btn text-xs mt-2" data-act="pf-open" onClick=${()=>onHide(true)}>${t('pf_show')}</button>`}</div>`
+    :null;
+  const report=rep?html`<div data-pf-report>
+      <div class="text-lg font-black glow text-violet-100" data-pf-title>${rep.title}</div>${rep.archetype&&html`<div class="text-xs text-cyan-300 font-bold mb-2">${rep.archetype}</div>`}
+      <div class="text-xs text-slate-200 leading-relaxed" data-pf-desc>${rep.description}</div>
+      <div class="flex flex-wrap gap-1 mt-2">${rep.tags.map((x,k)=>html`<span key=${k} class="px-2 py-0.5 rounded-full border border-violet-400/60 text-[10px] text-violet-200" data-pf-tag>${x}</span>`)}</div>
+      <div class="pn pv p-2 mt-3 text-xs" data-pf-anime><div class="text-[10px] text-violet-300 font-bold tracking-widest">${t('pf_like')}</div><div class="font-bold text-cyan-100">${rep.anime.character} · <span class="text-slate-300">${rep.anime.anime}</span></div><div class="text-slate-300 mt-1">${rep.anime.comparison}</div></div></div>`
+    :r&&src?html`<div data-pf-report data-pf-src><div class="text-[10px] text-amber-200 mb-2">${ptr&&ptr.ph==='run'?t('pf_tring'):ptr&&ptr.ph==='err'?t('pf_tr_err',{e:ptr.err}):t('pf_tr_need')}</div>${ptr&&ptr.ph==='err'&&html`<button class="btn text-xs mb-2" data-act="pf-tr-retry" onClick=${onTr}>${t('pf_tr_retry')}</button>`}
+      <div class="text-lg font-black glow text-violet-100">${src.title}</div><div class="text-xs text-slate-200 mt-1">${src.description}</div><div class="pn pv p-2 mt-3 text-xs"><div class="font-bold text-cyan-100">${src.anime.character} · ${src.anime.anime}</div><div class="text-slate-300 mt-1">${src.anime.comparison}</div></div></div>`:null;
+  return html`<div data-profile>
+    <div class="pn pv p-4 mb-4" data-pf-avatar-block>
+      <div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-3">${t('pf_av')}</div>
+      <div class="flex items-center gap-4"><img src=${av.src} alt="" class="pn pv w-24 h-24 object-cover p-0 shrink-0" data-pf-avatar=${av.id}/>
+        <div class="flex-1 min-w-0"><div class="text-xs text-slate-400">${t('player',{n:(S.name||'').trim()||t('hunter')})}</div><div class="text-2xl font-black glow" data-pf-rank>${t('rank')} ${RANKS[S.rank]}</div>${S.cls&&html`<div class="text-xs text-violet-300 font-bold">${clsTitle(S)}</div>`}
+          <div class="h-2 mt-2 rounded bg-slate-800 overflow-hidden"><div class="h-full" data-pf-rankbar style=${{width:lvPct+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)'}}></div></div>
+          <div class="text-[10px] text-slate-400 mt-1" data-pf-next>${!need?t('pf_max'):S.level>=need?t('pf_exam_ready',{r:RANKS[S.rank+1]}):t('pf_next',{r:RANKS[S.rank+1],l:S.level,n:need})}</div></div></div>
+      <div class="grid grid-cols-4 gap-2 mt-4" data-av-grid>${grid}</div></div>
+    <div class="pn p-4 mb-4" data-pf-summary><div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-3">${t('pf_sum')}</div>
+      <div class="grid grid-cols-3 gap-2">${tile(t('pf_lvl'),S.level,'data-s-lv')}${tile(t('rank'),RANKS[S.rank],'data-s-rank')}${tile('XP',S.xp+' / '+S.level*100,'data-s-xp')}${tile(t('streak'),S.streak,'data-s-streak')}${tile(t('quests'),Math.max(S.totalQuests||0,S.history.length),'data-s-quests')}${tile(t('pf_mode'),t(withProf(S).inventoryMode==='gym'?'gym':'home'),'data-s-mode')}</div>
+      ${last?html`<div class="text-xs text-slate-300 mt-3" data-pf-meas><div class="text-[10px] text-slate-400 mb-1">${t('pf_meas',{d:last.d})}</div>
+        <div>${MF.filter(k=>last[k]>0).map(k=>t('mf_'+k)+': '+fmt(last[k])+' '+t(k==='w'?'kg':'cm')).join(' · ')}</div>
+        <div class="mt-1 text-cyan-100" data-pf-bmi>${t('bmi')}: ${a&&F(a.bmi)?a.bmi.toFixed(1):'—'} · ${t('pf_bf')}: ${a&&F(a.bf)?a.bf.toFixed(1)+'%':'—'}</div></div>`:html`<div class="text-xs text-slate-400 mt-3">${t('pf_nomeas')}</div>`}</div>
+    <div class="pn pv p-4 mb-4" data-pf-ai><div class="text-[11px] text-violet-300 font-bold tracking-widest mb-3">${t('pf_ai')}</div>
+      ${aiBody}
+      ${hasKey&&!running&&st.st==='locked'&&html`<div data-pf-locked><div class="text-xs text-slate-300 mb-2">${t('pf_need',{n:st.n,d:ddmm(st.due)})}</div><div class="h-1.5 rounded bg-slate-800 overflow-hidden"><div class="h-full" style=${{width:Math.min(100,st.n/2*100)+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)'}}></div></div></div>`}
+      ${hasKey&&!running&&err&&html`<div class="mb-3" data-pf-err><div class="text-xs text-rose-200 mb-2">${t('pf_err',{e:pf.err})}${r?' '+t('pf_keep'):''}</div><button class="btn btnp tap w-full text-xs" data-act="pf-retry" onClick=${onRun}>${t('pf_retry')}</button></div>`}
+      ${hasKey&&!running&&!err&&st.st==='ready'&&html`<button class="btn btnp tap w-full text-xs mb-3" data-act="pf-start" onClick=${onRun}>${t('pf_start')}</button>`}
+      ${report}
+      ${r&&html`<div class="text-[10px] text-slate-400 mt-3" data-pf-dates>${t('pf_date',{d:ddmm(r.generatedAt)})}${st.st==='done'?' · '+t('pf_nextd',{d:ddmm(st.next)}):''}</div>`}</div>
+  </div>`}
 function Stats({S,up,goQuest,onWeekly}){
   const later=!S.exam&&rankIdx(S.level)>S.rank&&S.examPostponedUntil>Date.now();
   const R=m=>{const l=S.mTrain[m];if(l==null)return 100;const d=S.day-l;return d<=0?35:d===1?65:100};
@@ -1547,6 +1657,22 @@ function App(){
     setWm({phase:'load'});
     try{const rep=await askWeekly(S.apiKey,weekCtx(st,lang),lang,ac.signal);if(wac.current!==ac)return;saveWeekly('ai',lang,rep,st);setWm({phase:'ok',rep,src:'ai',st})}
     catch(er){if(ac.signal.aborted)return;fail(er.busy?t('wa_busy'):er.timeout?t('ai_timeout'):er instanceof TypeError?t('tech_offline'):t('wa_err',{e:er.message}))}};
+  // profile dossier: lives in App so leaving the tab never breaks a running assessment; a success is the only thing written to S
+  const [pf,setPf]=useState({ph:'idle'}),pfRef=useRef(null),[ptr,setPtr]=useState(null),ptrRef=useRef(null);
+  const runProfile=async()=>{if(pfRef.current)return;const st=pfState(S);if(st.st!=='ready'||!S.apiKey.trim())return;
+    const ac=new AbortController(),lang=LANG,s0=S;pfRef.current=ac;setPf({ph:'run',step:1,open:true});
+    try{const d=await profileRun(s0,lang,ac.signal,n=>setPf(p=>({...p,step:n})));
+      up({profileReport:{v:PF_V,cycleKey:st.key,generatedAt:Date.now(),lang,tr:{[lang]:d}}});PRS={key:null};
+      setPf(p=>({...p,step:5}));await new Promise(r=>setTimeout(r,900));setPf({ph:'idle'})}
+    catch(e){setPf(p=>({ph:'err',err:pfErr(e),step:p.step,open:p.open}))}
+    finally{pfRef.current=null}};
+  const translateProfile=async()=>{const r=S.profileReport,lang=LANG;if(!r||r.tr[lang]||!S.apiKey.trim()||ptrRef.current)return;
+    const src=r.tr[r.lang]||Object.values(r.tr)[0],ac=new AbortController();ptrRef.current=ac;setPtr({ph:'run'});
+    try{const d=await profileTr(S,src,lang,ac.signal);up(s=>s.profileReport&&s.profileReport.generatedAt===r.generatedAt?{profileReport:{...s.profileReport,tr:{...s.profileReport.tr,[lang]:d}}}:{});setPtr(null)}
+    catch(e){setPtr({ph:'err',err:pfErr(e)})}
+    finally{ptrRef.current=null}};
+  useEffect(()=>{if(ptr&&ptr.ph==='err')setPtr(null)},[S.lang]);
+  const goKey=()=>{setTab(3);setTimeout(()=>{const el=document.getElementById('api-key');el&&el.scrollIntoView({block:'center'})},80)};
   const [ai,setAi]=useState(null),aiRef=useRef(null);
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const toQuest=()=>{setTab(0);setTimeout(()=>window.scrollTo({top:0,behavior:'smooth'}),50)};
@@ -1592,7 +1718,7 @@ function App(){
   const resetAll=()=>{setS(init(S.lang));setTab(0)};
   const finishInit=({m,inv,name,dpw,wsd})=>{const n={...S,name,daysPerWeek:dpwOf(dpw),weekStartDay:wsdOf(wsd),inited:true,inv,homeInventory:null,gymInventory:null,inventoryMode:null,meas:[m],lastMeasTs:Date.now(),lastMeasDay:1,qi:nextQuote()};n.quest=build(n,n.type);setS(n);if(canAI(n))runAI(n,false)};
   if(!S.inited)return html`<${React.Fragment}><${Pirate}/>${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}<${Wizard} base=${S.inv} onDone=${finishInit} lang=${S.lang} up=${up}/>${syncBar}<//>`;
-  const T=[['tab_quest','target'],['tab_scan','scan'],['tab_inv','pack'],['tab_set','cpu'],['tab_stats','chart']];
+  const T=[['tab_quest','target'],['tab_scan','scan'],['tab_inv','pack'],['tab_set','cpu'],['tab_stats','chart'],['tab_prof','user']];
   return html`<${React.Fragment}><${Pirate}/><div class="max-w-md mx-auto px-4 pb-28" style=${{paddingTop:'calc(1rem + max(0px, var(--rbar,0px) - env(safe-area-inset-top,0px)))'}}>
     ${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}
     ${wm&&html`<${WeeklyModal} m=${wm} onClose=${closeWeekly} onRetry=${()=>runWeekly(false)} onLocal=${()=>runWeekly(true)}/>`}
@@ -1600,13 +1726,15 @@ function App(){
     ${toast&&html`<div class="toast fixed left-0 right-0 z-[65] px-4" style=${{top:'calc(env(safe-area-inset-top,0px) + var(--rbar,0px) + '+(boot?92:8)+'px)'}}><div class="pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-violet-100">${toast}</div></div>`}
     ${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}
     ${syncBar}
-    ${(tab===0||restOn)&&html`<div style=${{display:tab===0?'':'none'}} data-quest-tab><${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)} onWeekly=${()=>runWeekly(false)} onRest=${setRestOn} shown=${tab===0}/></div>`}
+    ${(tab===0||restOn)&&html`<div style=${{display:tab===0?'':'none'}} data-quest-tab><${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)} onWeekly=${()=>runWeekly(false)} onRest=${setRestOn} shown=${tab===0} goProfile=${()=>setTab(5)}/></div>`}
+    ${tab===5&&html`<${Profile} S=${S} up=${up} pf=${pf} onRun=${runProfile} onHide=${v=>setPf(p=>({...p,open:v===true}))} ptr=${ptr} onTr=${translateProfile} goSettings=${goKey}/>`}
+    ${pf.open&&(pf.ph==='run'||pf.ph==='err')&&html`<${PfWindow} pf=${pf} onHide=${()=>setPf(p=>({...p,open:false}))} onRetry=${runProfile}/>`}
     ${tab===1&&html`<${Scanner} S=${S} up=${up} say=${say}/>`}
     ${tab===2&&html`<${Inventory} S=${S} setInv=${setInv} mode=${withProf(S).inventoryMode} onMode=${setInvMode}/>`}
     ${tab===3&&html`<${Settings} S=${S} up=${up} say=${say} busy=${busy} genAI=${genAI} verifyKey=${verifyKey} upd=${upd} lc=${lc} checkNow=${runCheck} applyUpdate=${applyUpdate} exportData=${exportData} importData=${importData} reset=${reset} resetAll=${resetAll}/>`}
     ${tab===4&&html`<${Stats} S=${S} up=${up} goQuest=${()=>{setTab(0);window.scrollTo(0,0)}} onWeekly=${()=>runWeekly(false)}/>`}
     <nav ref=${navRef} class="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md" style=${{borderTop:'1px solid rgba(56,189,248,.5)',boxShadow:'0 -4px 20px rgba(56,189,248,.15)'}}>
-      <div class="max-w-md mx-auto grid grid-cols-5">${T.map(([l,ic],i)=>html`<button key=${l} data-tab=${i} onClick=${()=>setTab(i)} class=${'py-3 flex flex-col items-center gap-1 text-[11px] '+(tab===i?'text-cyan-300 glow':'text-slate-500')}><${Ic} n=${ic}/>${t(l)}</button>`)}</div>
+      <div class="max-w-md mx-auto grid grid-cols-6">${T.map(([l,ic],i)=>html`<button key=${l} data-tab=${i} onClick=${()=>setTab(i)} class=${'navb py-3 flex flex-col items-center gap-1 '+(tab===i?'text-cyan-300 glow':'text-slate-500')}><${Ic} n=${ic}/><span class="navl">${t(l)}</span></button>`)}</div>
     </nav></div><//>`;
 }
 // One lock for every overlay (.ov): the body is pinned with position:fixed (the iOS way), touchmove/wheel never reach the page

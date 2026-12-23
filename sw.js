@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Oleksii Popov. All Rights Reserved. Unauthorized copying, modification, or distribution is strictly prohibited.
-const CACHE = 'system-trainer-shell-v29';
+const CACHE = 'system-trainer-shell-v30';
 // Локальные пути относительные (./): сайт живёт в подпапке GitHub Pages (https://<user>.github.io/ai-trainer/)
 // CDN-скрипты (React, ReactDOM, htm) тоже в предкэше. Стили — готовый ./app.css (Tailwind больше не грузится с CDN),
 // тексты — ./i18n.ru.js и ./i18n.en.js: оба словаря в предкэше, чтобы смена языка RU ↔ EN работала офлайн.
@@ -7,6 +7,8 @@ const SHELL = ['./app.css', './i18n.ru.js', './i18n.en.js'];
 const PRECACHE_URLS = [
   './', './index.html', './manifest.webmanifest', './icon.svg', ...SHELL,
   ...Array.from({ length: 10 }, (_, i) => './assets/bg_' + (i + 1) + '.webp'),
+  // аватарки профиля (~6 КБ каждая): в предкэше, чтобы «Профиль» и шапка работали офлайн
+  ...['e_m', 'e_f', 'd_m', 'd_f', 'c_m', 'c_f', 'b_m', 'b_f'].map(n => './assets/avatars/' + n + '.webp'),
   'https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js',
   'https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js'
