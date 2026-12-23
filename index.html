@@ -50,6 +50,8 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 /* undo cross: a bare clickable symbol with its own slot in the row (no border, box or shadow) */
 .unx{flex:0 0 auto;border:none;background:transparent;box-shadow:none;padding:4px 6px;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:rgba(253,164,175,.55);font-size:15px;line-height:1;font-weight:700;-webkit-tap-highlight-color:transparent;transition:color .15s,background .15s}
 .unx:active{color:#fb7185;background:rgba(244,63,94,.14)}
+.unx{position:relative}.unx::after{content:'';position:absolute;inset:-8px}
+.tap{min-height:44px;min-width:44px}
 .unx:focus-visible{outline:1px solid rgba(251,113,133,.7)}
 /* compact rest bar at the top: inter-exercise rest and a minimized rest card share it */
 .rbar{position:fixed;left:0;right:0;top:0;z-index:45;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));pointer-events:none;animation:sl .25s ease-out}
@@ -183,6 +185,7 @@ nu_meal:"Пример приёма пищи: {x}",
 nu_disc:"Порции — ориентир для сбалансированного питания под твой вес и цель, а не строгая медицинская диета.",
 lvup_tag:" · НОВЫЙ УРОВЕНЬ",
 save_fail:"Не удалось сохранить прогресс на устройстве (память браузера переполнена или недоступна). Сделай экспорт в «Настройках».",
+rest_late:"Отдых окончен {n} с назад — пора к подходу.",rest_late_m:"Отдых окончен {n} мин {s} с назад — пора к подходу.",bar_set:"Подход {n} из {of}",bar_confirm:"Подтвердить подход {n}",
 sync_stale:"Прогресс изменён в другой вкладке. Сохранение здесь на паузе, чтобы ничего не затереть.",sync_load:"Загрузить",sync_keep:"Оставить мои",sync_loaded:"Загружен прогресс из другой вкладки.",sync_kept:"Сохранены данные этой вкладки.",
 dpw_title:"Тренировок в неделю",
 dpw_note:"Сколько дней в неделю ты планируешь тренироваться. Это учитывают календарь, недельный анализ и ИИ-тренер; менять можно в любой момент.",
@@ -911,6 +914,7 @@ nu_meal:"Meal example: {x}",
 nu_disc:"Portions are a guide to balanced eating for your weight and goal, not a strict medical diet.",
 lvup_tag:" · LEVEL UP",
 save_fail:"Progress could not be saved on this device (browser storage is full or unavailable). Export a backup in Settings.",
+rest_late:"Rest ended {n} s ago — time for the set.",rest_late_m:"Rest ended {n} min {s} s ago — time for the set.",bar_set:"Set {n} of {of}",bar_confirm:"Confirm set {n}",
 sync_stale:"Progress changed in another tab. Saving here is paused so nothing gets overwritten.",sync_load:"Load",sync_keep:"Keep mine",sync_loaded:"Loaded progress from the other tab.",sync_kept:"This tab's data has been saved.",
 dpw_title:"Workouts per week",
 dpw_note:"How many days a week you plan to train. The calendar, the weekly analysis and the AI coach use it; change it any time.",
@@ -2477,14 +2481,17 @@ const useTick=()=>{const [n,setN]=useState(Date.now());useEffect(()=>{const iv=s
 const remOf=(end,n)=>Math.max(0,Math.ceil((end-n)/1000));
 // countdown: remaining seconds come strictly from the end mark; 5..1 beep exactly once each (lastBeepedSec), 0 is the final signal;
 // a jump from the background plays only the current second and a long overdue timer ends silently
-function RestBeep({end,sound}){const n=useTick(),c=useRef({end:0,last:99,fin:false});
-  useEffect(()=>{const x=c.current;if(x.end!==end){x.end=end;x.last=99;x.fin=false}const rem=Math.ceil((end-Date.now())/1000);
-    if(!sound){if(rem<x.last)x.last=Math.max(0,rem);if(rem<=0)x.fin=true;return}
-    if(rem>=1&&rem<=5){if(rem<x.last){x.last=rem;if(!document.hidden)cdSignal(rem)}}
-    else if(rem<=0&&!x.fin){x.fin=true;x.last=0;if(Date.now()-end<=8000&&!document.hidden)cdSignal(0)}},[n,end,sound]);
+// locked screen / background: the end is remembered and reported on return ("rest ended N s ago") with a short vibration, no notifications
+const END_BUZZ=[200,100,200],LATE_MS=8000;
+function RestBeep({end,sound,onLate}){const n=useTick(),c=useRef({end:0,last:99,fin:false,late:false});
+  useEffect(()=>{const x=c.current;if(x.end!==end){x.end=end;x.last=99;x.fin=false;x.late=false}const now=Date.now(),rem=Math.ceil((end-now)/1000),hid=document.hidden,
+      fire=()=>{if(sound)cdSignal(0);buzz(END_BUZZ)},late=()=>{const a=Math.round((now-end)/1000);if(a<=2)fire();else{buzz(200);onLate&&onLate(a)}};
+    if(rem>=1&&rem<=5){if(rem<x.last){x.last=rem;if(sound&&!hid)cdSignal(rem)}}
+    else if(rem<=0&&!x.fin){x.fin=true;x.last=0;if(hid)x.late=true;else if(now-end>LATE_MS)late();else fire()}
+    else if(rem<=0&&x.late&&!hid){x.late=false;late()}},[n,end,sound]);
   useEffect(()=>()=>stopBeeps(),[]);return null}
 const RestNum=({end})=>{const rl=remOf(end,useTick());return html`<div class=${'text-center text-4xl font-black glow mt-1'+(rl===0?' cdflash':'')} data-rest-timer data-rl=${rl}>${rl>0?Math.floor(rl/60)+':'+String(rl%60).padStart(2,'0'):t('ready')}</div>`};
-const RestSkip=({end,onClick})=>{const rl=remOf(end,useTick());return html`<button class="btn btnp !px-1 whitespace-nowrap" data-act="skip" onClick=${onClick}>${t(rl>0?'skipRest':'toNext')}</button>`};
+const RestSkip=({end,onClick})=>{const rl=remOf(end,useTick());return html`<button class="btn btnp tap !px-1 whitespace-nowrap" data-act="skip" onClick=${onClick}>${t(rl>0?'skipRest':'toNext')}</button>`};
 // the top bar; its height is published as --rbar (the page and the toasts move below it)
 function RestBar({rest,label,onOpen,onPlus,onSkip}){const n=useTick(),rl=remOf(rest.end,n),ref=useRef(null);
   useEffect(()=>{const r=document.documentElement;r.style.setProperty('--rbar',(ref.current?ref.current.offsetHeight:64)+'px');return()=>r.style.removeProperty('--rbar')},[]);
@@ -2492,10 +2499,10 @@ function RestBar({rest,label,onOpen,onPlus,onSkip}){const n=useTick(),rl=remOf(r
     <div class="flex items-center gap-2 min-w-0">
       <div class="min-w-0 flex-1"><div class="text-[10px] text-slate-400 truncate" data-rb-label>${label}</div>
         <div class=${'text-lg font-black glow leading-tight '+(rl===0?'cdflash text-emerald-300':'text-cyan-100')} data-rb-timer data-rl=${rl}>${rl>0?mmss(rl):t('rb_go')}</div></div>
-      <button type="button" class="btn !px-2 !py-1 text-[11px] shrink-0 whitespace-nowrap" data-act="rb-plus30" onClick=${onPlus}>${t('rb_plus30')}</button>
+      <button type="button" class="btn tap !px-2 !py-1 text-[11px] shrink-0 whitespace-nowrap" data-act="rb-plus30" onClick=${onPlus}>${t('rb_plus30')}</button>
       <button type="button" class="unx" data-act="rb-skip" aria-label=${t('skipRest')} title=${t('skipRest')} onClick=${ev=>{ev.stopPropagation();onSkip()}}>✕</button></div>
     <div class="h-1 rounded bg-slate-800 overflow-hidden mt-1.5"><div class="h-full" data-rb-bar style=${{width:(rest.dur>0?Math.max(0,Math.min(100,(rest.end-n)/rest.dur*100)):0)+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)',transition:'width .25s linear'}}></div></div></div></div>`}
-function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest}){
+function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown}){
   const [open,setOpen]=useState({}),[rest,setRest]=useState(null);useEffect(()=>{if(!rest||rest.min)return;const iv=setInterval(()=>setRest(r=>r&&{...r,qi:nextQuote(),bg:nextBg(),k:(r.k||0)+1,fact:(r.fact+1)%I18N.ru.waterFacts.length}),10000);return()=>clearInterval(iv)},[!rest,rest&&rest.min]);const due=Math.max(S.day-S.lastMeasDay,Math.floor((Date.now()-S.lastMeasTs)/864e5))>=MEAS_DAYS,weekSince=S.lastWeeklyAnalysisAt||(S.history.length?hts(S.history[0]):NaN),weekDue=S.history.length>0&&Number.isFinite(weekSince)&&Date.now()-weekSince>=WEEK_MS&&!(S.weeklyLaterUntil>Date.now()),q=S.quest,need=S.level*100,done=q.ex.filter(e=>e.done!=null).length;
   // detailed technique: shown from the quest or the shared cache, the network is used only when both are empty
   const [tui,setTui]=useState({}),[tm,setTm]=useState(null),tac=useRef(null);useEffect(()=>()=>tac.current?.abort(),[]);
@@ -2544,7 +2551,10 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest}){
   const minRest=v=>setRest(r=>r&&{...r,min:v});
   const add30=ev=>{ev&&ev.stopPropagation();setRest(r=>{if(!r)return r;const e=Math.max(r.end,Date.now())+30000;return {...r,end:e,dur:Math.max(r.dur||0,e-Date.now())}})};
   // the minimized bar says "Go!" at 0, then fades out and closes by itself (the final signal has already played)
-  useEffect(()=>{if(!rest||!rest.min)return;const end=rest.end,h=setTimeout(()=>setRest(r=>r&&r.min&&r.end===end?null:r),Math.max(0,end-Date.now())+2600);return()=>clearTimeout(h)},[rest&&rest.min,rest&&rest.end]);
+  // with the screen locked the bar waits: it closes 2.6 s after the player is back, so the late signal is seen
+  useEffect(()=>{if(!rest||!rest.min)return;const end=rest.end;let w=false,h;const f=()=>{if(document.hidden){w=true;h=setTimeout(f,1000);return}if(w){w=false;h=setTimeout(f,2600);return}setRest(r=>r&&r.min&&r.end===end?null:r)};
+    h=setTimeout(f,Math.max(0,end-Date.now())+2600);return()=>clearTimeout(h)},[rest&&rest.min,rest&&rest.end]);
+  const onLate=a=>say(t('sys')+(a<60?t('rest_late',{n:a}):t('rest_late_m',{n:Math.floor(a/60),s:a%60})));
   const barOn=!!(rest&&rest.min);
   const water=S.water&&S.water.day===S.day?S.water.n:0;
   const drink=()=>{const v=!rest.drank;setRest({...rest,drank:v});up({water:{day:S.day,n:Math.max(0,water+(v?1:-1))}})};
@@ -2614,7 +2624,7 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest}){
           <div class="min-w-0"><div class="font-bold text-cyan-100">${qName(e)}</div>
           <div class="text-xs text-slate-400 mt-1">${e.m?mName(e.m)+' · ':''}${eqName(ef.e)} · ${wLabel(e.w,ef.e,ef.n)} · ${e.s} × ${e.r}${isTimedExercise(e)?' '+t('sec_short'):''}</div></div>
           <div class=${'text-lg font-bold '+(pct>=100?'text-emerald-300':pct>0?'text-violet-300':'text-slate-500')}>${pct}%</div></div>
-        <div class="flex items-center gap-2 mt-3"><button class="btn btng flex-1 text-xs" data-act="all" disabled=${e.fin||S.dayDone} onClick=${sp(()=>allSets(i,e.r))}>${t('allFull')}</button>${!e.fin&&!S.dayDone&&getExerciseAlternatives(e,S,q).length>0&&html`<button class="btn text-xs" data-act="swap" onClick=${sp(()=>swap(i))}>${t('swap')}</button>`}<span class="text-cyan-300 text-lg" style=${{display:'inline-block',transform:op?'rotate(180deg)':'none',transition:'.2s'}}>▼</span></div></div>
+        <div class="flex items-center gap-2 mt-3"><button class="btn btng tap flex-1 text-xs" data-act="all" disabled=${e.fin||S.dayDone} onClick=${sp(()=>allSets(i,e.r))}>${t('allFull')}</button>${!e.fin&&!S.dayDone&&getExerciseAlternatives(e,S,q).length>0&&html`<button class="btn text-xs" data-act="swap" onClick=${sp(()=>swap(i))}>${t('swap')}</button>`}<span class="text-cyan-300 text-lg" style=${{display:'inline-block',transform:op?'rotate(180deg)':'none',transition:'.2s'}}>▼</span></div></div>
       ${op&&html`<div class="px-3 pb-3 border-t border-slate-700/60 text-xs">
         <div class="text-violet-200 font-bold mt-3 mb-1">${t('h_plates')}</div>
         <div class="text-slate-300">${pl||(isBW(ef.e)?t('noPlates',{eq:en}):t('noPlatesW',{eq:en,w:e.w>0?fmt(e.w)+' '+t('kg'):t('noLoad')}))}</div>
@@ -2626,11 +2636,11 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest}){
           ${shown&&(d?html`<${TechView} d=${d} onRefresh=${sp(()=>loadTech(e))}/>`:html`<div class="pn pv p-2 mt-2 text-slate-200" data-tech-base><ol class="list-decimal pl-4 space-y-1">${insOf({n:e.n,e:e.e,m:e.m}).map((s,k)=>html`<li key=${k}>${s}</li>`)}</ol><button class="btn text-xs mt-2" data-act="tech-refresh" onClick=${sp(()=>loadTech(e))}>↻ ${t('tech_refresh')}</button></div>`)}</div>`})()}
         <div class="text-violet-200 font-bold mt-3 mb-2">${t('h_sets')}</div>${canAdj(e)&&html`<div class="mb-3" data-adj><div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="adj-down" onClick=${sp(()=>adj(i,-1))}>${t('adj_down')}</button><button class="btn text-xs" data-act="adj-up" onClick=${sp(()=>adj(i,1))}>${t('adj_up')}</button></div><div class="text-[10px] text-slate-500 mt-1">${t('adj_note')}</div></div>`}<div class=${e.fin||S.dayDone?'opacity-60 pointer-events-none':''}>
         ${ss.map((v,j)=>{const dv=draftOf(e,j),u=t(isTimedExercise(e)?'sec_short':'reps_short'),st=isTimedExercise(e)?5:1,fixed=v!=null&&e.draft?.[j]==null;return html`<div key=${j} data-set=${j} class="mb-3"><div class="flex justify-between items-center gap-2 min-w-0 text-slate-300 mb-1" data-set-head><span class="min-w-0 break-words">${t('setN',{n:j+1})}${showW&&html` <span class="text-slate-400" data-set-w>· ${wLabel(tw(e,j),setN(e,j)===e.n?e.e:(e.setTargets?.[j]?.e||e.vr?.e||e.e),setN(e,j))}</span>`}${setN(e,j)!==e.n&&html` <span class="ml-1 px-1.5 py-0.5 rounded-full border border-violet-400/60 text-[10px] text-violet-200" data-set-var=${setN(e,j)}>↻ ${t('adj_badge',{x:exName(setN(e,j))})}</span>`}</span><span class="flex items-center gap-1 shrink-0"><span class=${'whitespace-nowrap '+(v==null?'text-slate-500':'text-emerald-300')} data-set-val>${v==null?'—':'✓ '+v} / ${tr(e,j)} ${u}</span>${v!=null&&canUn(e)&&html`<button type="button" data-act="undo-set" aria-label=${t('undo_aria',{n:j+1})} title=${t('undo_aria',{n:j+1})} class="unx pointer-events-auto" onClick=${sp(()=>undoSet(i,j))}>✕</button>`}</span></div>
-          <div class="flex items-center gap-2"><button class="btn" data-act="minus" onClick=${sp(()=>setDraft(i,j,Math.max(0,(+dv||0)-st)))}><${Ic} n="minus" c="w-4 h-4"/></button>
-          <input inputmode="numeric" data-reps aria-label=${u} class="!w-14 !px-1 text-center shrink-0" value=${dv} onClick=${ev=>ev.stopPropagation()} onInput=${ev=>setDraft(i,j,ev.target.value.replace(/\D/g,'').slice(0,3))}/>
-          <button class="btn" data-act="plus" onClick=${sp(()=>setDraft(i,j,Math.min(999,(+dv||0)+st)))}><${Ic} n="plus" c="w-4 h-4"/></button>
-          <button class=${'btn flex-1 !px-1 text-[11px] '+(fixed?'btng':'btnp')} data-act="set" onClick=${sp(()=>confirmSet(i,j))}>${fixed?'✓ ':''}${t('confirm')}</button></div></div>`})}
-        </div>${e.fin?html`<div class="text-emerald-300 mt-2">${t('done100',{xp:e.xpv,m:msg(e.rm)})}</div>`:S.dayDone?null:html`<div class="flex gap-2 mt-1">${d!=null&&html`<button class="btn text-xs" onClick=${sp(()=>allSets(i,null))}>${t('resetBtn')}</button>`}<button class="btn btng flex-1 text-xs" data-act="finish" disabled=${d==null} onClick=${sp(()=>finishEx(i))}>${t('finishEx')}</button></div>`}</div>`}
+          <div class="flex items-center gap-2"><button class="btn tap inline-flex items-center justify-center" data-act="minus" onClick=${sp(()=>setDraft(i,j,Math.max(0,(+dv||0)-st)))}><${Ic} n="minus" c="w-4 h-4"/></button>
+          <input inputmode="numeric" pattern="[0-9]*" enterKeyHint="done" data-reps aria-label=${u} class="!w-14 !px-1 text-center shrink-0 min-h-[44px]" value=${dv} onClick=${ev=>ev.stopPropagation()} onKeyDown=${ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.target.blur();confirmSet(i,j)}}} onInput=${ev=>setDraft(i,j,ev.target.value.replace(/\D/g,'').slice(0,3))}/>
+          <button class="btn tap inline-flex items-center justify-center" data-act="plus" onClick=${sp(()=>setDraft(i,j,Math.min(999,(+dv||0)+st)))}><${Ic} n="plus" c="w-4 h-4"/></button>
+          <button class=${'btn tap flex-1 !px-1 text-[11px] '+(fixed?'btng':'btnp')} data-act="set" onClick=${sp(()=>confirmSet(i,j))}>${fixed?'✓ ':''}${t('confirm')}</button></div></div>`})}
+        </div>${e.fin?html`<div class="text-emerald-300 mt-2">${t('done100',{xp:e.xpv,m:msg(e.rm)})}</div>`:S.dayDone?null:html`<div class="flex gap-2 mt-1">${d!=null&&html`<button class="btn text-xs" onClick=${sp(()=>allSets(i,null))}>${t('resetBtn')}</button>`}<button class="btn btng tap flex-1 text-xs" data-act="finish" disabled=${d==null} onClick=${sp(()=>finishEx(i))}>${t('finishEx')}</button></div>`}</div>`}
       ${!e.light&&(e.fin||(d!=null&&(S.dayDone||ss.every(v=>v!=null))))&&html`<div class="px-3 pb-3" data-rpe><div class="text-[10px] text-slate-400 mb-1">${t('rpe_q')}</div><div class="grid grid-cols-3 gap-1">${['easy','ok','max'].map(v=>html`<button key=${v} data-v=${v} aria-pressed=${e.rpe===v} class=${'btn !px-1 text-[11px] '+(e.rpe===v?'btnp':'')} onClick=${()=>setRpe(i,v)}>${t('rpe_'+v)}</button>`)}</div></div>`}</div>`;
   };
   // XP of exercises that are marked but not finished yet: paid out when the exercise or the quest is finished
@@ -2639,12 +2649,18 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest}){
   // the set that started this rest can be taken back right from the rest card
   const restUn=(()=>{if(!rest||!rest.src)return null;const k=q.ex.findIndex(x=>x.id===rest.src.id),e=q.ex[k];if(!canUn(e))return null;
     const ss=ssOf(e),j=rest.src.j>=0?rest.src.j:ss.reduce((a,v,n)=>v!=null?n:a,-1);return j>=0&&ss[j]!=null?[k,j]:null})();
+  // one hand: the next set of the open exercise is confirmed from a bar right above the tab bar
+  const cur=S.dayDone||(rest&&!rest.min)?null:(()=>{for(let i=0;i<q.ex.length;i++){const e=q.ex[i];if(!open[e.id]||e.fin)continue;const ss=ssOf(e),j=ss.findIndex(v=>v==null);if(j>=0)return {i,j,e,n:ss.length}}return null})();
+  const cbar=cur&&ReactDOM.createPortal(html`<div class="fixed left-0 right-0 z-[41] px-3" data-confirm-bar style=${{bottom:'calc(var(--nav,68px) + 6px)'}}><div class="pn pv max-w-md mx-auto !bg-slate-950/95 backdrop-blur-md p-2 flex items-center gap-2">
+    <div class="min-w-0 flex-1 text-[11px] leading-tight"><div class="text-cyan-100 font-bold truncate">${qName(cur.e)}</div><div class="text-slate-400 truncate">${t('bar_set',{n:cur.j+1,of:cur.n})} · ${draftOf(cur.e,cur.j)} ${t(isTimedExercise(cur.e)?'sec_short':'reps_short')}</div></div>
+    <button type="button" class="btn btnp tap text-xs !px-3 shrink-0 whitespace-nowrap" data-act="bar-confirm" onClick=${()=>confirmSet(cur.i,cur.j)}>✓ ${t('bar_confirm',{n:cur.j+1})}</button></div></div>`,document.body);
   return html`<div>
+    ${shown!==false&&cbar}
     ${tm&&html`<${TechModal} m=${tm} onClose=${closeTech} onRetry=${()=>loadTech(tm.e)} onBase=${()=>{showTech(tm.e.n,{open:true,base:true});closeTech()}}/>`}
-    ${rest&&html`<${RestBeep} end=${rest.end} sound=${S.sound}/>`}
+    ${rest&&html`<${RestBeep} end=${rest.end} sound=${S.sound} onLate=${onLate}/>`}
     ${barOn&&ReactDOM.createPortal(html`<${RestBar} rest=${rest} label=${rest.inter?t('rb_next',{x:qName(rest.nx)}):rest.set?t('rb_set',{n:rest.set.n,of:rest.set.of}):t('rb_rest')} onOpen=${()=>minRest(false)} onPlus=${add30} onSkip=${closeRest}/>`,document.body)}
     ${rest&&!rest.min&&ReactDOM.createPortal(html`<div id="rest" class="ov z-50"><div class="pn pv mc max-w-md">
-      <div class="mh"><div class="flex justify-between items-start gap-2"><div class="font-bold text-violet-200 text-sm min-w-0">${t('sys')}${t('rest_title')}${t(rest.set?'rest_sets':'rest_ex')}</div><button type="button" class="btn !px-2 !py-0.5 text-[10px] shrink-0 whitespace-nowrap" data-act="rest-min" aria-label=${t('rest_min')} onClick=${()=>minRest(true)}>▴ ${t('rest_min')}</button></div>
+      <div class="mh"><div class="flex justify-between items-start gap-2"><div class="font-bold text-violet-200 text-sm min-w-0">${t('sys')}${t('rest_title')}${t(rest.set?'rest_sets':'rest_ex')}</div><button type="button" class="btn tap !px-2 !py-0.5 text-[10px] shrink-0 whitespace-nowrap" data-act="rest-min" aria-label=${t('rest_min')} onClick=${()=>minRest(true)}>▴ ${t('rest_min')}</button></div>
       <div class="text-[11px] text-cyan-300 font-bold tracking-widest mt-2">${t('rest_f1')}</div>
       <${RestNum} end=${rest.end}/></div>
       <div class="mb" data-rest-body>
@@ -2653,7 +2669,7 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest}){
       <button type="button" data-act="drink" aria-pressed=${rest.drank} class=${'btn w-full text-xs '+(rest.drank?'btng':'')} onClick=${drink}>${rest.drank?'☑':'☐'} ${t('w_drank')}</button><div class="text-[10px] text-slate-400 mt-1">${t('w_count',{n:water})}</div><div class="text-[11px] text-slate-400 mt-1">💧 ${D().waterFacts[rest.fact]}</div></div>
       <div class="pn pv p-3"><div class="flex justify-between gap-2 text-[10px] mb-1"><span class="text-violet-200 font-bold tracking-widest">${t('rest_f2')}</span><span class="text-slate-500 shrink-0 whitespace-nowrap">${t('every10')}</span></div><div class="h-1 rounded bg-slate-800 overflow-hidden mb-2"><div key=${rest.k} class="h-full" style=${{background:'linear-gradient(90deg,#22d3ee,#a78bfa)',animation:'qb 10s linear forwards'}}></div></div><${Sensei} i=${rest.qi} bg=${rest.bg}/></div>
       <div class="pn p-3 mt-3"><div class="text-[10px] text-emerald-300 font-bold tracking-widest mb-1">${t('rest_f3')}</div><div class="text-xs text-slate-200 space-y-1">${[...(q.nutrition&&q.lang===LANG?[q.nutrition]:[]),...nutri(S,rest.tn||0)].map((x,k)=>html`<div key=${k}>• ${x}</div>`)}</div></div></div>
-      <div class="mf">${restUn&&html`<button type="button" class="btn w-full text-xs mb-2" data-act="rest-undo" onClick=${()=>undoSet(restUn[0],restUn[1])}>↩ ${t('rest_undo',{n:restUn[1]+1})}</button>`}<div class="grid grid-cols-2 gap-2"><button class="btn !px-1 whitespace-nowrap" data-act="plus30" onClick=${add30}>${t('plus30')}</button><${RestSkip} end=${rest.end} onClick=${closeRest}/></div></div></div></div>`,document.body)}
+      <div class="mf">${restUn&&html`<button type="button" class="btn w-full text-xs mb-2" data-act="rest-undo" onClick=${()=>undoSet(restUn[0],restUn[1])}>↩ ${t('rest_undo',{n:restUn[1]+1})}</button>`}<div class="grid grid-cols-2 gap-2"><button class="btn tap !px-1 whitespace-nowrap" data-act="plus30" onClick=${add30}>${t('plus30')}</button><${RestSkip} end=${rest.end} onClick=${closeRest}/></div></div></div></div>`,document.body)}
     ${!S.calibDismissed&&S.history.length<3&&html`<div class="pn pv p-3 mb-4 text-xs flex gap-2 items-start" id="calib-hint"><div class="flex-1"><span class="font-bold text-violet-200">${t('sys')}</span>${t('calib_hint')}</div><button class="text-slate-300 text-base leading-none px-1" data-act="calib-close" aria-label=${t('close')} onClick=${()=>up({calibDismissed:true})}>✕</button></div>`}
     <div class="pn p-4 mb-4">
       <div class="flex justify-end -mt-2 -mr-1 mb-1"><${LangSw} lang=${S.lang} up=${up} sm=${true}/></div>
@@ -2692,6 +2708,7 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest}){
     ${S.dayDone&&html`<div class='pn ok p-3 mb-3 text-center text-xs text-emerald-200'>${t('sys')}${t('dayComplete')}</div>`}
     ${q.ex.map(ex)}
     <button class="btn btnp w-full py-3 flex items-center justify-center gap-2" data-act="quest" disabled=${S.dayDone} onClick=${()=>finish()}><${Ic} n="zap"/>${t(q.type==='rest'?'btnRestDone':'btnQuestDone')}</button>
+    ${cur&&html`<div class="h-16" data-confirm-spacer></div>`}
   </div>`;
 }
 
@@ -2736,7 +2753,7 @@ function Scanner({S,up,say}){
     <div class="pn pv p-3 mb-4"><div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-2">${t('sc_goalHead')}</div><div class="grid grid-cols-2 gap-2">${Object.keys(GOALS).map(k=>html`<button key=${k} data-goal=${k} class=${'btn text-xs '+(goalOf(S)===k?'btnp':'')} onClick=${()=>setGoal(k)}>${t('g_'+k)}</button>`)}</div><div class="text-[11px] text-slate-400 mt-2">${t('sc_goalNote',{d:t('gd_'+goalOf(S))})}</div></div>
     <div class="pn pv p-3 mb-4" id="profile"><div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-2">${t('pf_title')}</div>
       <div class="grid grid-cols-2 gap-3 mb-3"><div><div class="text-xs text-slate-400 mb-1">${t('pf_sex')}</div><div class="grid grid-cols-2 gap-1">${['m','f'].map(k=>chip(S.sex===k,t('pf_'+k),['data-sex',k],()=>setProf({sex:k})))}</div></div>
-        <label class="text-xs text-slate-400">${t('pf_age')}<input inputmode="numeric" data-age value=${ageTxt} onInput=${e=>setAge(e.target.value)}/></label></div>
+        <label class="text-xs text-slate-400">${t('pf_age')}<input inputmode="numeric" pattern="[0-9]*" enterKeyHint="done" data-age value=${ageTxt} onInput=${e=>setAge(e.target.value)}/></label></div>
       <div class="text-xs text-slate-400 mb-1">${t('pf_level')}</div><div class="grid grid-cols-3 gap-1">${LEVELS.map(k=>chip(S.fitness===k,t('pf_'+k),['data-fit',k],()=>setProf({fitness:k})))}</div><div class="text-[11px] text-slate-500 mt-1 mb-3">${t('pf_note_'+S.fitness)}</div>
       <div class="text-xs text-slate-400 mb-1">${t('dpw_title')}</div><div class="grid grid-cols-7 gap-1" data-dpw-box>${[1,2,3,4,5,6,7].map(n=>chip(S.daysPerWeek===n,String(n),['data-dpw',n],()=>up({daysPerWeek:n})))}</div><div class="text-[11px] text-slate-500 mt-1 mb-3">${t('dpw_note')}</div>
       <div class="mb-3"><${WeekStartSw} S=${S} up=${up} attr="data-wsd"/></div>
@@ -2749,7 +2766,7 @@ function Scanner({S,up,say}){
       <div><div class="text-xs text-slate-400">${t('bmi')}</div><div class="text-3xl font-black glow">${b.toFixed(1)}</div></div>
       <div class="text-right"><div class="text-sm text-violet-200">${bmiCat(b)}</div><div class="text-xs text-slate-400">${t('vsPrev')}${prev?dl('w',prev,last):'—'} ${t('kg')}</div></div></div>
     <div class="pn pv p-4 mb-4"><div class="text-xs text-violet-200 mb-3">${t('sc_new')}</div>
-      <div class="grid grid-cols-2 gap-3">${MF.map(k=>html`<label key=${k} class="text-xs text-slate-400">${t('mf_'+k)}, ${unit(k)}${!['h','w'].includes(k)&&html` <span class="text-slate-500">(${t('optional')})</span>`}<input inputmode="decimal" value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/>${k==='n'&&html`<span class="text-[10px] text-slate-500 block mt-1">${t('mfh_n')}</span>`}</label>`)}
+      <div class="grid grid-cols-2 gap-3">${MF.map(k=>html`<label key=${k} class="text-xs text-slate-400">${t('mf_'+k)}, ${unit(k)}${!['h','w'].includes(k)&&html` <span class="text-slate-500">(${t('optional')})</span>`}<input inputmode="decimal" enterKeyHint="next" value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/>${k==='n'&&html`<span class="text-[10px] text-slate-500 block mt-1">${t('mfh_n')}</span>`}</label>`)}
         ${S.sex==='f'&&html`<label class="text-xs text-slate-400">${t('mf_hp')}, ${unit('hp')}<input inputmode="decimal" data-hips value=${f.hp} onInput=${e=>setF({...f,hp:e.target.value})}/><span class="text-[10px] text-slate-500 block mt-1">${t('mfh_hp')}</span></label>`}</div>
       <button class="btn btnp w-full mt-4" data-act="save-meas" onClick=${save}>${t('sc_save')}</button><${Anthro} v=${f}/></div>
     <div class="pn p-4 mb-4"><div class="text-xs text-cyan-200 mb-3 flex items-center gap-2"><${Ic} n="up" c="w-4 h-4"/>${t('sc_progress')}</div>
@@ -2765,7 +2782,7 @@ function Scanner({S,up,say}){
       <div class="mh"><div class="font-bold text-violet-200 text-sm">${t('sys')}${t('sc_ed_title')}</div></div>
       <div class="mb">
       <div class="grid grid-cols-2 gap-3"><label class="text-xs text-slate-400 col-span-2">${t('sc_ed_date')}<input type="date" data-ed="d" max=${today()} value=${ed.f.d} onInput=${e=>setEf('d',e.target.value)}/></label>
-        ${MF.map(k=>html`<label key=${k} class="text-xs text-slate-400">${t('mf_'+k)}, ${unit(k)}<input inputmode="decimal" data-ed=${k} value=${ed.f[k]} onInput=${e=>setEf(k,e.target.value)}/></label>`)}
+        ${MF.map(k=>html`<label key=${k} class="text-xs text-slate-400">${t('mf_'+k)}, ${unit(k)}<input inputmode="decimal" enterKeyHint="next" data-ed=${k} value=${ed.f[k]} onInput=${e=>setEf(k,e.target.value)}/></label>`)}
         ${S.sex==='f'&&html`<label class="text-xs text-slate-400">${t('mf_hp')}, ${unit('hp')}<input inputmode="decimal" data-ed="hp" value=${ed.f.hp} onInput=${e=>setEf('hp',e.target.value)}/></label>`}</div>
       ${ed.err&&html`<div class="text-rose-300 text-xs mt-2" data-ed-err>${ed.err}</div>`}
       ${ed.del&&html`<div class="text-xs text-rose-200 mt-3">${t('sc_ed_del_ask')}</div>`}
@@ -2941,6 +2958,11 @@ function App(){
   const syncBar=stale&&html`<div class="fixed left-0 right-0 z-[66] px-4" data-sync style=${{top:'calc(env(safe-area-inset-top,0px) + var(--rbar,0px) + 8px)'}}><div class="pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-amber-100"><div>${t('sync_stale')}</div>
     <div class="grid grid-cols-2 gap-2 mt-2"><button class="btn btnp text-xs min-h-[44px]" data-act="sync-load" onClick=${syncLoad}>${t('sync_load')}</button><button class="btn text-xs min-h-[44px]" data-act="sync-keep" onClick=${syncKeep}>${t('sync_keep')}</button></div></div></div>`;
   useEffect(()=>{toTop()},[tab]);
+  // phone keyboard: a focused field that ends up under the keyboard or the bars is scrolled to the middle
+  const navRef=useRef(null);useEffect(()=>{if(navRef.current)document.documentElement.style.setProperty('--nav',navRef.current.offsetHeight+'px')});
+  useEffect(()=>{if(!matchMedia('(pointer:coarse)').matches)return;let h;const f=e=>{const el=e.target;if(!el||!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||/^(checkbox|radio|file|date|range)$/.test(el.type))return;
+      clearTimeout(h);h=setTimeout(()=>{try{const vv=window.visualViewport,H=vv?vv.height:innerHeight,r=el.getBoundingClientRect();if(r.top<80||r.bottom>H-90)el.scrollIntoView({block:'center',behavior:'smooth'})}catch(er){}},320)};
+    document.addEventListener('focusin',f);return()=>{clearTimeout(h);document.removeEventListener('focusin',f)}},[]);
   useEffect(()=>{document.documentElement.lang=LANG;document.title=t('appTitle');setToast('');
     const meta=(n,v)=>{const el=document.querySelector('meta[name="'+n+'"]');if(el)el.setAttribute('content',v)};meta('apple-mobile-web-app-title',t('appShort'));meta('claude:search',t('appDesc'))},[S.lang]);
   const say=m=>{setToast(m);clearTimeout(tm.current);tm.current=setTimeout(()=>setToast(''),4200)};
@@ -3055,12 +3077,12 @@ function App(){
     ${toast&&html`<div class="toast fixed left-0 right-0 z-[65] px-4" style=${{top:'calc(env(safe-area-inset-top,0px) + var(--rbar,0px) + '+(boot?92:8)+'px)'}}><div class="pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-violet-100">${toast}</div></div>`}
     ${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}
     ${syncBar}
-    ${(tab===0||restOn)&&html`<div style=${{display:tab===0?'':'none'}} data-quest-tab><${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)} onWeekly=${()=>runWeekly(false)} onRest=${setRestOn}/></div>`}
+    ${(tab===0||restOn)&&html`<div style=${{display:tab===0?'':'none'}} data-quest-tab><${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)} onWeekly=${()=>runWeekly(false)} onRest=${setRestOn} shown=${tab===0}/></div>`}
     ${tab===1&&html`<${Scanner} S=${S} up=${up} say=${say}/>`}
     ${tab===2&&html`<${Inventory} S=${S} setInv=${setInv} mode=${withProf(S).inventoryMode} onMode=${setInvMode}/>`}
     ${tab===3&&html`<${Settings} S=${S} up=${up} say=${say} busy=${busy} genAI=${genAI} verifyKey=${verifyKey} upd=${upd} lc=${lc} checkNow=${runCheck} applyUpdate=${applyUpdate} exportData=${exportData} importData=${importData} reset=${reset} resetAll=${resetAll}/>`}
     ${tab===4&&html`<${Stats} S=${S} up=${up} goQuest=${()=>{setTab(0);window.scrollTo(0,0)}} onWeekly=${()=>runWeekly(false)}/>`}
-    <nav class="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md" style=${{borderTop:'1px solid rgba(56,189,248,.5)',boxShadow:'0 -4px 20px rgba(56,189,248,.15)'}}>
+    <nav ref=${navRef} class="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md" style=${{borderTop:'1px solid rgba(56,189,248,.5)',boxShadow:'0 -4px 20px rgba(56,189,248,.15)'}}>
       <div class="max-w-md mx-auto grid grid-cols-5">${T.map(([l,ic],i)=>html`<button key=${l} data-tab=${i} onClick=${()=>setTab(i)} class=${'py-3 flex flex-col items-center gap-1 text-[11px] '+(tab===i?'text-cyan-300 glow':'text-slate-500')}><${Ic} n=${ic}/>${t(l)}</button>`)}</div>
     </nav></div><//>`;
 }
