@@ -99,7 +99,7 @@ nu_disc:"Portions are a guide to balanced eating for your weight and goal, not a
 lvup_tag:" · LEVEL UP",
 save_fail:"Progress could not be saved on this device (browser storage is full or unavailable). Export a backup in Settings.",
 rest_late:"Rest ended {n} s ago — time for the set.",rest_late_m:"Rest ended {n} min {s} s ago — time for the set.",bar_set:"Set {n} of {of}",bar_confirm:"Confirm set {n}",
-tab_prof:"Profile",pf_av:"AVATAR & RANK",pf_next:"To the rank {r} exam: level {l} of {n}",pf_exam_ready:"The rank {r} exam is available on the Quest tab.",pf_max:"Top rank S reached.",pf_lock:"Unlocks at rank {r}",pf_soon:"art soon",
+tab_prof:"Profile",pf_av:"AVATAR & RANK",pf_next:"To the rank {r} exam: level {l} of {n}",pf_exam_ready:"The rank {r} exam is available on the Quest tab.",pf_max:"Top rank S reached.",pf_lock:"Unlocks at rank {r}",pf_soon:"Coming soon",pf_av_pick:"Choose avatar",pf_av_m:"Male avatars · filtered by the gender in your profile",pf_av_f:"Female avatars · filtered by the gender in your profile",pf_av_set:"Avatar: {n}",
 pf_sum:"SUMMARY",pf_lvl:"Level",pf_mode:"Mode",pf_meas:"Last measurement · {d}",pf_bf:"Body fat",pf_nomeas:"No measurements yet — add them on the Scanner tab.",
 pf_ai:"AI DOSSIER",pf_nokey:"The character assessment needs a connected AI key (Gemini). Avatars and the summary work without it.",pf_tokey:"Open key settings",
 pf_need:"The dossier unlocks with 2 measurements (now {n} of 2). Next measurement — {d}.",pf_start:"Assess my character",pf_date:"Assessed on {d}",pf_nextd:"next one after the monthly measurement, not before {d}",

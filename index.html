@@ -75,7 +75,7 @@ const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
 // two tabs: every real write bumps REV; a tab that sees a newer REV from elsewhere stops saving until the player chooses
 const REV=KEY+'-rev',PRE=KEY+'-pre-i18n',PRE_SEEN=PRE+'-seen',PRE_DAYS=30,ADOPT_MS=1500;
-const APP_VERSION="1.9.0",LUC='lastUpdateCheck';
+const APP_VERSION="1.10.0",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
@@ -91,7 +91,8 @@ rot:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v
 up:'<path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/>',
 chart:'<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
 user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'};
+lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>'};
 const Ic=({n,c})=>html`<svg class=${c||'w-5 h-5'} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" dangerouslySetInnerHTML=${{__html:IC[n]}}/>`;
 
 // UI texts: I18N_RU and I18N_EN come from i18n.ru.js / i18n.en.js (loaded before this script)
@@ -856,9 +857,15 @@ async function askWeekly(key,ctx,lang,signal){
   if(r.v)return r.v;throw Object.assign(r.last||new Error(t('err_noans')),{busy:!!r.busy});
 }
 // ---------- Profile: avatars, monthly AI dossier ----------
-// avatars live in assets/avatars (Cache First in sw.js, ~6 KB each); r = rank index that unlocks one. Ranks without art show a locked "soon" tile.
-const AVATARS=[['e_m',0],['e_f',0],['d_m',1],['d_f',1],['c_m',2],['c_f',2],['b_m',3],['b_f',3]].map(([id,r])=>({id,r,src:'assets/avatars/'+id+'.webp'}));
-const avOf=S=>AVATARS.find(a=>a.id===S.avatarId&&a.r<=S.rank)||AVATARS.filter(a=>a.r<=S.rank&&a.id.endsWith(S.sex==='f'?'_f':'_m')).pop()||AVATARS[0];
+// avatars live in assets/avatars (precached in sw.js, 256 px WebP): 3 per rank and gender for the first 3 ranks; higher ranks show "coming soon" stubs.
+const AVU={sl:'Solo Leveling',nr:'Naruto',gl:'Gurren Lagann'};
+const AVATARS=[['m',0,'sl','Sung Jinwoo'],['m',0,'nr','Naruto Uzumaki'],['m',0,'gl','Simon'],['m',1,'sl','Sung Jinwoo'],['m',1,'nr','Shikamaru Nara'],['m',1,'gl','Rossiu'],['m',2,'sl','Shadow Monarch'],['m',2,'nr','Kakashi Hatake'],['m',2,'gl','Kamina'],
+  ['f',0,'sl','Lee Joohee'],['f',0,'nr','Hinata Hyuga'],['f',0,'gl','Nia Teppelin'],['f',1,'sl','Esil Radiru'],['f',1,'nr','Sakura Haruno'],['f',1,'gl','Kiyoh'],['f',2,'sl','Cha Hae-In'],['f',2,'nr','Temari'],['f',2,'gl','Yoko Littner']]
+  .map(([g,r,u,label])=>{const id=g+'_r'+(r+1)+'_'+u;return {id,gender:g==='f'?'female':'male',rankIndex:r,universe:AVU[u],label,src:'assets/avatars/'+id+'.webp'}});
+const AV_OLD={e_m:'m_r1_sl',e_f:'f_r1_sl',d_m:'m_r2_sl',d_f:'f_r2_sl',c_m:'m_r3_sl',c_f:'f_r3_sl',b_m:'m_r3_sl',b_f:'f_r3_sl'}; // ids of 1.9.0
+const avG=S=>S.sex==='f'?'female':'male';
+// the chosen avatar if it is unlocked and matches the player's gender, otherwise the first unlocked one of that gender
+const avOf=S=>{const g=avG(S),id=AV_OLD[S.avatarId]||S.avatarId;return AVATARS.find(a=>a.id===id&&a.gender===g&&a.rankIndex<=S.rank)||AVATARS.find(a=>a.gender===g)};
 const RANK_LV=[5,10,20,30,45]; // level that opens the exam for the next rank (same steps as rankOf)
 // one dossier per monthly cycle: unlocked by 2 measurements; after a success the next one needs a newer measurement AND PF_DAYS
 const PF_DAYS=28,PF_TIMEOUT=30000,PF_V=1;
@@ -1479,21 +1486,33 @@ function PfWindow({pf,onHide,onRetry}){const st=Math.min(4,pf.step||1),done=pf.s
       <div class="grid grid-cols-4 gap-1 mt-2 text-[10px] text-center">${[1,2,3,4].map(n=>html`<div key=${n} class=${n<st||done?'text-emerald-300':n===st&&!err?'text-cyan-200 glow':n===st?'text-rose-300':'text-slate-500'}>${n<st||done?'✓':n===st&&err?'✕':n}</div>`)}</div>
       <div class=${'text-xs mt-3 '+(err?'text-rose-200':'text-slate-300')} data-pf-status>${err?t('pf_err',{e:pf.err})+' '+t('pf_keep'):done?t('pf_done_d'):t('pf_st'+st)}</div></div>
     <div class="mf"><div class=${err?'grid grid-cols-2 gap-2':''}>${err&&html`<button class="btn btnp tap text-xs" data-act="pf-retry" onClick=${onRetry}>${t('pf_retry')}</button>`}<button class="btn tap text-xs w-full" data-act="pf-hide" onClick=${onHide}>${t(err?'close':'pf_hide')}</button></div></div></div></div>`}
-function Profile({S,up,pf,onRun,onHide,ptr,onTr,goSettings}){
+const RKC=['#22d3ee','#60a5fa','#a78bfa','#f472b6','#fbbf24','#f87171']; // frame/glow colour of each rank
+// avatar picker: only the player's gender; ranks with art are 3 per row (locked above the player's rank), higher ranks are "coming soon" stubs
+function AvPicker({S,cur,onPick,onClose}){const g=avG(S);
+  const tile=x=>{const open=x.rankIndex<=S.rank,sel=x.id===cur,c=RKC[x.rankIndex];
+    return html`<button type="button" key=${x.id} data-av=${x.id} data-locked=${open?'0':'1'} aria-pressed=${sel} aria-label=${x.label+(open?'':' — '+t('pf_lock',{r:RANKS[x.rankIndex]}))} disabled=${!open} onClick=${()=>onPick(x)}
+      class="pn relative overflow-hidden p-0 aspect-square" style=${{borderColor:sel?c:open?'rgba(56,189,248,.35)':'rgba(71,85,105,.5)',borderWidth:sel?2:1,boxShadow:sel?'0 0 12px '+c+'99':null}}>
+      <img src=${x.src} alt="" loading="lazy" class="w-full h-full object-cover block" style=${open?null:{filter:'grayscale(1) brightness(.35)'}}/>
+      ${open?html`<div class="absolute bottom-0 left-0 right-0 text-[9px] leading-tight px-1 py-0.5 bg-slate-950/80 text-slate-200 truncate">${x.label}</div>`
+        :html`<div class="absolute inset-0 flex flex-col items-center justify-center text-slate-200"><${Ic} n="lock" c="w-4 h-4"/><div class="text-[9px] leading-tight mt-1 px-1 text-center">${t('pf_lock',{r:RANKS[x.rankIndex]})}</div></div>`}
+      ${sel&&html`<div class="absolute top-0 right-0 text-[10px] px-1 rounded-bl text-slate-950 font-bold" style=${{background:c}}>✓</div>`}</button>`};
+  const stub=(k,i)=>html`<div key=${'s'+k+i} class="pn relative aspect-square flex items-center justify-center" data-av-soon=${RANKS[k]} aria-disabled="true">
+    <div class="w-8 h-8 rotate-45 border" style=${{borderColor:RKC[k]+'55',background:RKC[k]+'14'}}></div>
+    <div class="absolute top-1 left-1 text-[8px] font-bold px-1 rounded border" style=${{color:RKC[k],borderColor:RKC[k]+'88'}} data-soon-flag>${t('pf_soon')}</div></div>`;
+  return html`<div class="ov z-[70]" id="av-picker" role="dialog" aria-modal="true" aria-label=${t('pf_av_pick')} onClick=${e=>{if(e.target===e.currentTarget)onClose()}}><div class="pn pv mc max-w-md">
+    <div class="mh"><div class="text-[11px] text-cyan-300 font-bold tracking-widest">${t('sys')}${t('pf_av_pick')}</div><div class="text-[10px] text-slate-400 mt-1">${t(g==='female'?'pf_av_f':'pf_av_m')}</div></div>
+    <div class="mb" data-av-body>${RANKS.map((rk,k)=>{const l=AVATARS.filter(x=>x.gender===g&&x.rankIndex===k);
+      return html`<div key=${rk} class="mb-4" data-av-rank=${rk}><div class="text-[11px] font-bold mb-2" style=${{color:RKC[k]}}>${t('rank')} ${rk}${k>S.rank&&l.length?html` <span class="text-slate-500 font-normal">· ${t('pf_lock',{r:rk})}</span>`:''}</div>
+        <div class="grid grid-cols-3 gap-2">${l.length?l.map(tile):[0,1,2].map(i=>stub(k,i))}</div></div>`})}</div>
+    <div class="mf"><button class="btn tap w-full text-xs" data-act="av-close" onClick=${onClose}>${t('close')}</button></div></div></div>`}
+function Profile({S,up,say,pf,onRun,onHide,ptr,onTr,goSettings}){
   const hasKey=!!S.apiKey.trim(),st=pfState(S),r=S.profileReport,rep=r&&(r.tr[LANG]||null),src=r&&(r.tr[r.lang]||Object.values(r.tr)[0]),av=avOf(S),last=S.meas[S.meas.length-1],a=last?anthro(last,{sex:S.sex,age:S.age}):null,F=Number.isFinite;
   // entering the tab: run the dossier when it is due (once per cycle); a failed run waits for the Retry button
   useEffect(()=>{if(hasKey&&st.st==='ready'&&pf.ph==='idle')onRun()},[]);
   useEffect(()=>{if(r&&!r.tr[LANG]&&hasKey&&!ptr)onTr()},[S.lang,!!r]);
   const need=S.rank<5?RANK_LV[S.rank]:null,lvPct=need?Math.min(100,S.level/need*100):100;
   const tile=(l,v,attr)=>html`<div class="pn p-2 text-center" ...${{[attr]:''}}><div class="text-[10px] text-slate-400">${l}</div><div class="text-sm font-bold text-cyan-100">${v}</div></div>`;
-  const avTile=(x,i)=>{const open=x.r<=S.rank,sel=open&&x.id===av.id;
-    return html`<button type="button" key=${x.id} data-av=${x.id} data-locked=${open?'0':'1'} aria-pressed=${sel} disabled=${!open} title=${open?'':t('pf_lock',{r:RANKS[x.r]})} onClick=${()=>up({avatarId:x.id})}
-      class=${'pn relative overflow-hidden p-0 aspect-square '+(sel?'ok':'')} style=${{borderWidth:sel?2:1}}>
-      <img src=${x.src} alt="" loading="lazy" class="w-full h-full object-cover" style=${open?null:{filter:'grayscale(1) brightness(.35)'}}/>
-      ${!open&&html`<div class="absolute inset-0 flex flex-col items-center justify-center text-slate-200"><${Ic} n="lock" c="w-5 h-5"/><div class="text-[9px] leading-tight mt-1 px-1 text-center">${t('pf_lock',{r:RANKS[x.r]})}</div></div>`}
-      ${sel&&html`<div class="absolute top-0 right-0 text-[10px] px-1 rounded-bl bg-emerald-600/80 text-white">✓</div>`}</button>`};
-  const soon=k=>html`<div key=${'soon'+k} class="pn relative aspect-square flex flex-col items-center justify-center text-slate-500" data-av-soon=${RANKS[k]}><${Ic} n="lock" c="w-5 h-5"/><div class="text-[9px] leading-tight mt-1 px-1 text-center">${t('pf_lock',{r:RANKS[k]})}</div><div class="text-[9px] text-slate-600">${t('pf_soon')}</div></div>`;
-  const grid=[0,1,2,3,4,5].flatMap(k=>{const l=AVATARS.filter(x=>x.r===k);return l.length?l.map(avTile):[soon(k)]});
+  const [pick,setPick]=useState(false);
   const running=pf.ph==='run',err=pf.ph==='err';
   const aiBody=!hasKey?html`<div data-pf-nokey><div class="text-xs text-slate-300 mb-3">${t('pf_nokey')}</div><button class="btn btnp tap w-full text-xs" data-act="pf-key" onClick=${goSettings}>${t('pf_tokey')}</button></div>`
     :running?html`<div data-pf-running><div class="text-xs text-cyan-200 mb-2">${t('pf_step',{n:Math.min(4,pf.step||1),x:t('pf_s'+Math.min(4,pf.step||1))})}</div><div class="h-1.5 rounded bg-slate-800 overflow-hidden"><div class="h-full" style=${{width:Math.round((Math.min(4,pf.step||1)-1)/4*100+12)+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)'}}></div></div>${!pf.open&&html`<button class="btn text-xs mt-2" data-act="pf-open" onClick=${()=>onHide(true)}>${t('pf_show')}</button>`}</div>`
@@ -1508,11 +1527,14 @@ function Profile({S,up,pf,onRun,onHide,ptr,onTr,goSettings}){
   return html`<div data-profile>
     <div class="pn pv p-4 mb-4" data-pf-avatar-block>
       <div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-3">${t('pf_av')}</div>
-      <div class="flex items-center gap-4"><img src=${av.src} alt="" class="pn pv w-24 h-24 object-cover p-0 shrink-0" data-pf-avatar=${av.id}/>
+      <div class="flex items-center gap-4"><button type="button" class="relative shrink-0 p-0 rounded-xl" data-act="av-pick" aria-label=${t('pf_av_pick')} aria-haspopup="dialog" onClick=${()=>setPick(true)}>
+          <img src=${av.src} alt=${av.label} class="pn w-24 h-24 object-cover p-0 block" style=${{borderColor:RKC[av.rankIndex],boxShadow:'0 0 14px '+RKC[av.rankIndex]+'66'}} data-pf-avatar=${av.id}/>
+          <span class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-slate-950 border border-cyan-400/70 flex items-center justify-center text-cyan-200" aria-hidden="true"><${Ic} n="edit" c="w-3.5 h-3.5"/></span></button>
         <div class="flex-1 min-w-0"><div class="text-xs text-slate-400">${t('player',{n:(S.name||'').trim()||t('hunter')})}</div><div class="text-2xl font-black glow" data-pf-rank>${t('rank')} ${RANKS[S.rank]}</div>${S.cls&&html`<div class="text-xs text-violet-300 font-bold">${clsTitle(S)}</div>`}
           <div class="h-2 mt-2 rounded bg-slate-800 overflow-hidden"><div class="h-full" data-pf-rankbar style=${{width:lvPct+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)'}}></div></div>
           <div class="text-[10px] text-slate-400 mt-1" data-pf-next>${!need?t('pf_max'):S.level>=need?t('pf_exam_ready',{r:RANKS[S.rank+1]}):t('pf_next',{r:RANKS[S.rank+1],l:S.level,n:need})}</div></div></div>
-      <div class="grid grid-cols-4 gap-2 mt-4" data-av-grid>${grid}</div></div>
+      <div class="text-[10px] text-slate-500 mt-2" data-pf-avname>${av.label} · ${av.universe}</div></div>
+    ${pick&&html`<${AvPicker} S=${S} cur=${av.id} onPick=${x=>{up({avatarId:x.id});say&&say(t('pf_av_set',{n:x.label}))}} onClose=${()=>setPick(false)}/>`}
     <div class="pn p-4 mb-4" data-pf-summary><div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-3">${t('pf_sum')}</div>
       <div class="grid grid-cols-3 gap-2">${tile(t('pf_lvl'),S.level,'data-s-lv')}${tile(t('rank'),RANKS[S.rank],'data-s-rank')}${tile('XP',S.xp+' / '+S.level*100,'data-s-xp')}${tile(t('streak'),S.streak,'data-s-streak')}${tile(t('quests'),Math.max(S.totalQuests||0,S.history.length),'data-s-quests')}${tile(t('pf_mode'),t(withProf(S).inventoryMode==='gym'?'gym':'home'),'data-s-mode')}</div>
       ${last?html`<div class="text-xs text-slate-300 mt-3" data-pf-meas><div class="text-[10px] text-slate-400 mb-1">${t('pf_meas',{d:last.d})}</div>
@@ -1672,6 +1694,8 @@ function App(){
     catch(e){setPtr({ph:'err',err:pfErr(e)})}
     finally{ptrRef.current=null}};
   useEffect(()=>{if(ptr&&ptr.ph==='err')setPtr(null)},[S.lang]);
+  // gender switched (wizard, Scanner, Settings): an avatar of the other gender falls back to the first unlocked one of the new gender
+  useEffect(()=>{const id=AV_OLD[S.avatarId]||S.avatarId,a=AVATARS.find(x=>x.id===id);if(a&&a.gender!==avG(S))up({avatarId:avOf({...S,avatarId:null}).id})},[S.sex]);
   const goKey=()=>{setTab(3);setTimeout(()=>{const el=document.getElementById('api-key');el&&el.scrollIntoView({block:'center'})},80)};
   const [ai,setAi]=useState(null),aiRef=useRef(null);
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1727,7 +1751,7 @@ function App(){
     ${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}
     ${syncBar}
     ${(tab===0||restOn)&&html`<div style=${{display:tab===0?'':'none'}} data-quest-tab><${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)} onWeekly=${()=>runWeekly(false)} onRest=${setRestOn} shown=${tab===0} goProfile=${()=>setTab(5)}/></div>`}
-    ${tab===5&&html`<${Profile} S=${S} up=${up} pf=${pf} onRun=${runProfile} onHide=${v=>setPf(p=>({...p,open:v===true}))} ptr=${ptr} onTr=${translateProfile} goSettings=${goKey}/>`}
+    ${tab===5&&html`<${Profile} S=${S} up=${up} say=${say} pf=${pf} onRun=${runProfile} onHide=${v=>setPf(p=>({...p,open:v===true}))} ptr=${ptr} onTr=${translateProfile} goSettings=${goKey}/>`}
     ${pf.open&&(pf.ph==='run'||pf.ph==='err')&&html`<${PfWindow} pf=${pf} onHide=${()=>setPf(p=>({...p,open:false}))} onRetry=${runProfile}/>`}
     ${tab===1&&html`<${Scanner} S=${S} up=${up} say=${say}/>`}
     ${tab===2&&html`<${Inventory} S=${S} setInv=${setInv} mode=${withProf(S).inventoryMode} onMode=${setInvMode}/>`}
