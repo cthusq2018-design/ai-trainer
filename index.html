@@ -2040,8 +2040,8 @@ function examScore(S,x,reps,w){const c=EXAM[x.main],b=bodyOf(S),load=c.bw?b.bw*c
 // exam comment: one 20 s deadline for all models (AbortController), then the exam goes on without the comment
 const EXAM_AI_TIMEOUT=20000;
 async function askSystem(key,text){const ac=new AbortController(),h=setTimeout(()=>ac.abort(),EXAM_AI_TIMEOUT);try{for(const m of GEMINI_MODELS){try{
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{maxOutputTokens:2000,...thinkCfg(m)}})});
-  if(!r.ok)continue;const j=await r.json(),out=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();if(out)return out}catch(e){if(ac.signal.aborted)break}}return ''}finally{clearTimeout(h)}}
+  const j=await gRetry(()=>gemFetch(key,'models/'+m+':generateContent',{contents:[{parts:[{text}]}],generationConfig:{maxOutputTokens:2000,...thinkCfg(m)}},{signal:ac.signal}),ac.signal);
+  const out=gText(j).raw.trim();if(out)return out}catch(e){if(ac.signal.aborted)break}}return ''}finally{clearTimeout(h)}}
 // Web Audio sound (offline); AudioContext is unlocked by a user gesture (required on iOS)
 // Audit of the old timer sound: the context was unlocked only on pointerdown (iOS Safari accepts touchend/click, not pointerdown), an
 // 'interrupted'/'suspended' context after the app was backgrounded was never resumed before a beep, and beep() silently did nothing
@@ -2168,6 +2168,36 @@ const athleteOf=S=>({sex:S.sex==='f'?'female':'male',age:S.age,training_level:{b
 const GEMINI_MODELS=['gemini-2.5-flash','gemini-2.5-flash-lite'],AI_TIMEOUT=35000;
 // thinking is switched off for 2.5 only: other models may reject the field
 const thinkCfg=m=>m.includes('2.5')?{thinkingConfig:{thinkingBudget:0}}:{};
+// ---------- one Gemini client for every mode (quest, technique, weekly, exam, key check) ----------
+// the key goes only in the x-goog-api-key header; each request has its own AbortController timeout (ms) and also stops on the caller's signal
+const GB='https://generativelanguage.googleapis.com/v1beta/';
+const gErr=async r=>{let x='';try{x=(await r.json()).error.message}catch(e){}return Object.assign(new Error('HTTP '+r.status+(x?': '+x:'')),{status:r.status})};
+async function gemFetch(key,path,body,{signal,ms}={}){const ac=new AbortController(),stop=()=>ac.abort();let late=false;
+  if(signal?.aborted)stop();else signal?.addEventListener('abort',stop,{once:true});
+  const h=ms?setTimeout(()=>{late=true;ac.abort()},ms):0;
+  try{const r=await fetch(GB+path,body?{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)}:{signal:ac.signal,headers:{'x-goog-api-key':key}});
+    if(!r.ok)throw await gErr(r);return await r.json()}
+  catch(e){if(late)throw Object.assign(new Error(t('ai_timeout')),{timeout:true});throw e}
+  finally{clearTimeout(h);signal?.removeEventListener('abort',stop)}}
+const gText=j=>{const c=j&&j.candidates&&j.candidates[0];return {raw:((c&&c.content&&c.content.parts)||[]).map(p=>p.text||'').join(''),fin:c&&c.finishReason}};
+// JSON check: the object between the first { and the last } must parse, otherwise it is a parse error (next model)
+const gJSON=raw=>{const s=String(raw||''),a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<a)throw new SyntaxError(t('err_nojson'));return JSON.parse(s.slice(a,b+1))};
+const gBusy=e=>!!e&&(e.status===503||e.status===429);
+const gSleep=(ms,signal)=>new Promise((res,rej)=>{const stop=()=>{clearTimeout(h);rej(new DOMException('aborted','AbortError'))},h=setTimeout(()=>{signal?.removeEventListener('abort',stop);res()},ms);signal?.aborted?stop():signal?.addEventListener('abort',stop,{once:true})});
+// 503/429: one more try of the same model after 1 s
+const gRetry=async(fn,signal,onBusy)=>{try{return await fn()}catch(e){if(!gBusy(e))throw e;onBusy&&onBusy(e);await gSleep(1000,signal);return await fn()}};
+const gModels=()=>[...new Set([localStorage.getItem('geminiModel'),...GEMINI_MODELS].filter(Boolean))].slice(0,2);
+// generateContent as JSON: responseSchema + thinkCfg first; a 400 about thinking/schema is retried once without them
+async function gemJSON(key,m,o){const body=x=>({contents:[{parts:[{text:o.prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:o.maxTokens,...x}}),go=x=>gemFetch(key,'models/'+m+':generateContent',body(x),o);
+  let j;try{j=await go({responseSchema:o.schema,...thinkCfg(m)})}catch(e){if(e.status!==400||!/thinking|schema/i.test(e.message))throw e;j=await go({})}return gText(j)}
+// model chain: overload -> retry, then the next model; timeout, bad JSON, 404, 500 -> next model; abort and other errors stop at once
+async function gemChain(key,o){let last=null,busy=0,seen404=false,tried=0;
+  const one=async m=>{const r=await gemJSON(key,m,o);try{return o.parse(r.raw,m,r.fin)}catch(e){const er=e instanceof Error?e:new Error(t('err_nojson'));er.parse=true;throw er}};
+  for(const m of o.models){o.onStatus?.({model:m,switched:o.switched||tried++>0});
+    try{return {v:await gRetry(()=>one(m),o.signal,e=>{busy=e.status;o.onStatus?.({busy:true})}),model:m}}
+    catch(e){if(o.signal?.aborted)throw e;last=e;if(e.status===404)seen404=true;if(gBusy(e)){busy=e.status;continue}
+      if(e.timeout||e.parse||[404,500].includes(e.status))continue;throw e}}
+  return {v:null,last,busy,seen404}}
 function parseEx(txt){txt=String(txt||'').replace(/```(?:json)?/gi,'').trim();const a=txt.indexOf('{'),b=txt.lastIndexOf('}');
   if(a<0||b<a)throw new SyntaxError(t('err_nojson'));txt=txt.slice(a,b+1);
   let o='',q=false,esc=false;
@@ -2176,43 +2206,18 @@ function parseEx(txt){txt=String(txt||'').replace(/```(?:json)?/gi,'').trim();co
 async function gemini(key,ctx,signal,onStatus){
   const S_={type:'STRING'},I_={type:'INTEGER'},ITEM={name_ru:S_,name_en:S_,equipment:S_,muscle:{type:'STRING',enum:MUS},sets:I_,reps:I_,weight:{type:'NUMBER'},isTimed:{type:'BOOLEAN'},tech:S_};
   const schema={type:'OBJECT',properties:{exercises:{type:'ARRAY',items:{type:'OBJECT',properties:ITEM,required:Object.keys(ITEM)}},nutrition:S_},required:['exercises','nutrition']};
-  const prompt=D().prompt+JSON.stringify(ctx);
-  const B='https://generativelanguage.googleapis.com/v1beta/',GM='geminiModel';
-  // every single request has its own timeout; the player's cancel aborts it too
-  const timed=async(url,opt,read)=>{const ac=new AbortController(),stop=()=>ac.abort();let late=false;
-    if(signal?.aborted)stop();else signal?.addEventListener('abort',stop,{once:true});
-    const h=setTimeout(()=>{late=true;ac.abort()},AI_TIMEOUT);
-    try{return await read(await fetch(url,{...opt,signal:ac.signal}))}
-    catch(e){if(!late)throw e;const er=new Error(t('ai_timeout'));er.timeout=true;throw er}
-    finally{clearTimeout(h);signal?.removeEventListener('abort',stop)}};
-  const httpError=async r=>{let x='';try{x=(await r.json()).error.message}catch(e){}const er=new Error('HTTP '+r.status+(x?': '+x:''));er.status=r.status;return er};
-  const call=(m,extra)=>timed(B+'models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:2048,...extra}})},
-    async r=>{if(!r.ok)throw await httpError(r);return r.json()});
+  const GM='geminiModel',o={prompt:D().prompt+JSON.stringify(ctx),schema,maxTokens:2048,signal,ms:AI_TIMEOUT,onStatus,
+    parse:(raw,m,fin)=>{try{return parseEx(raw)}catch(e){console.error('[Gemini] bad response ('+m+', finishReason='+fin+'):',raw);throw e}}};
   // used only when both listed models answer 404 (closed to new keys or retired)
-  const pick=()=>timed(B+'models?pageSize=1000',{headers:{'x-goog-api-key':key}},async r=>{
-    if(!r.ok)throw new Error(t('err_list',{s:(await httpError(r)).message}));
+  const pick=async()=>{let j;try{j=await gemFetch(key,'models?pageSize=1000',null,{signal,ms:AI_TIMEOUT})}catch(e){throw new Error(t('err_list',{s:e.message}))}
     const ver=n=>+((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0),lite=n=>/lite/.test(n)?1:0;
-    const c=((await r.json()).models||[]).filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent')).map(x=>String(x.name).replace(/^models\//,'')).filter(n=>/flash/.test(n)&&!/embedding|tts|image|preview|exp|live/.test(n)&&!GEMINI_MODELS.includes(n)).sort((a,b)=>lite(b)-lite(a)||ver(b)-ver(a));
-    if(!c.length)throw new Error(t('err_noflash'));return c[0]});
-  const sleep=ms=>new Promise((res,rej)=>{const stop=()=>{clearTimeout(h);rej(new DOMException('aborted','AbortError'))},h=setTimeout(()=>{signal?.removeEventListener('abort',stop);res()},ms);signal?.aborted?stop():signal?.addEventListener('abort',stop,{once:true})});
-  const attempt=async m=>{let j;try{j=await call(m,{responseSchema:schema,...thinkCfg(m)})}catch(e){if(e.status!==400||!/thinking|schema/i.test(e.message))throw e;j=await call(m,{})}
-    const cd=j.candidates&&j.candidates[0],raw=cd&&cd.content&&cd.content.parts?cd.content.parts.map(p=>p.text||'').join(''):'';
-    try{return parseEx(raw)}catch(e){console.error('[Gemini] bad response ('+m+', finishReason='+(cd&&cd.finishReason)+'):',raw);e.parse=true;throw e}};
-  let last=null,seen404=false,busy=0,tried=0;
-  const overloaded=e=>e.status===503||e.status===429;
-  const patient=async m=>{try{return await attempt(m)}catch(e){if(!overloaded(e))throw e;busy=e.status;onStatus?.({busy:true});await sleep(1000);return await attempt(m)}};
-  const run=async ms=>{for(const m of ms){
-    onStatus?.({model:m,switched:tried++>0});
-    try{const ex=await patient(m);return {ex,model:m,nutrition:ex.nutrition}}
-    catch(e){last=e;if(e.status===404)seen404=true;
-      if(overloaded(e)){busy=e.status;continue}
-      if(e.timeout||e.parse||[404,500].includes(e.status))continue;
-      throw e}}return null};
-  let r=await run([...new Set([localStorage.getItem(GM),...GEMINI_MODELS].filter(Boolean))].slice(0,2));
-  if(!r&&seen404){const m=await pick().catch(()=>null);if(m){r=await run([m]);if(r)try{localStorage.setItem(GM,m)}catch(e){}}}
-  if(r)return r;
-  if(last?.timeout)throw Object.assign(last,{busy});
-  const err=new Error(t('err_all',{n:GEMINI_MODELS.length,e:last&&last.message||t('err_noans')}));err.busy=busy;throw err;
+    const c=((j&&j.models)||[]).filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent')).map(x=>String(x.name).replace(/^models\//,'')).filter(n=>/flash/.test(n)&&!/embedding|tts|image|preview|exp|live/.test(n)&&!GEMINI_MODELS.includes(n)).sort((a,b)=>lite(b)-lite(a)||ver(b)-ver(a));
+    if(!c.length)throw new Error(t('err_noflash'));return c[0]};
+  let r=await gemChain(key,{...o,models:gModels()}),f=r;
+  if(!r.v&&r.seen404){const m=await pick().catch(()=>null);if(m){const r2=await gemChain(key,{...o,models:[m],switched:true});f={...r2,busy:r2.busy||r.busy};if(r2.v){r=r2;try{localStorage.setItem(GM,m)}catch(e){}}}}
+  if(r.v)return {ex:r.v,model:r.model,nutrition:r.v.nutrition};
+  if(f.last?.timeout)throw Object.assign(f.last,{busy:f.busy});
+  const err=new Error(t('err_all',{n:GEMINI_MODELS.length,e:f.last&&f.last.message||t('err_noans')}));err.busy=f.busy;throw err;
 }
 
 // detailed technique of one exercise: a separate small request, 20 s per model
@@ -2220,30 +2225,17 @@ const TECH_TIMEOUT=20000;
 async function askTech(key,ctx,lang,signal){
   const S_={type:'STRING'},list=(a,b)=>({type:'ARRAY',items:S_,minItems:a,maxItems:b});
   const schema={type:'OBJECT',properties:{grip:S_,setup:S_,steps:list(3,4),mistakes:list(2,2)},required:['grip','setup','steps','mistakes']};
-  const prompt=I18N[lang].techPrompt+JSON.stringify(ctx);
-  const call=async(m,extra)=>{const ac=new AbortController(),stop=()=>ac.abort();let late=false;
-    if(signal.aborted)stop();else signal.addEventListener('abort',stop,{once:true});
-    const h=setTimeout(()=>{late=true;ac.abort()},TECH_TIMEOUT);
-    try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1024,...extra}})});
-      if(!r.ok){let x='';try{x=(await r.json()).error.message}catch(e){}throw Object.assign(new Error('HTTP '+r.status+(x?': '+x:'')),{status:r.status})}
-      return await r.json()}
-    catch(e){if(late)throw Object.assign(new Error(t('ai_timeout')),{timeout:true});throw e}
-    finally{clearTimeout(h);signal.removeEventListener('abort',stop)}};
   const str=v=>typeof v==='string'?v.trim():'',arr=(v,n)=>(Array.isArray(v)?v:[]).map(str).filter(Boolean).slice(0,n);
-  const parse=j=>{const c=j.candidates&&j.candidates[0],raw=((c&&c.content&&c.content.parts)||[]).map(p=>p.text||'').join('');
-    try{const o=JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1)),d={grip:str(o.grip),setup:str(o.setup),steps:arr(o.steps,4),mistakes:arr(o.mistakes,2)};
+  const parse=raw=>{
+    try{const o=gJSON(raw),d={grip:str(o.grip),setup:str(o.setup),steps:arr(o.steps,4),mistakes:arr(o.mistakes,2)};
       const all=[d.grip,d.setup,...d.steps,...d.mistakes].join(' ');
       if(!d.grip||!d.setup||!d.steps.length||!d.mistakes.length||CYR.test(all)!==(lang==='ru'))throw 0;
       // no rack: a breakdown that still talks about racks is rejected (the next model is tried), never shown
       if(ctx.uses_barbell&&ctx.barbellRack===false&&RACK_RE.test(all))throw 0;
       return d}
     catch(e){console.error('[Gemini] bad technique response:',raw);throw Object.assign(new Error(t('err_nojson')),{parse:true})}};
-  let last=null,busy=false;
-  for(const m of [...new Set([localStorage.getItem('geminiModel'),...GEMINI_MODELS].filter(Boolean))].slice(0,2)){
-    try{let j;try{j=await call(m,{responseSchema:schema,...thinkCfg(m)})}catch(e){if(e.status!==400||!/thinking|schema/i.test(e.message))throw e;j=await call(m,{})}
-      return parse(j)}
-    catch(e){if(signal.aborted)throw e;last=e;if(e.status===503||e.status===429)busy=true;else if(!(e.timeout||e.parse||e.status===404||e.status===500))throw e}}
-  throw Object.assign(last,{busy});
+  const r=await gemChain(key,{models:gModels(),prompt:I18N[lang].techPrompt+JSON.stringify(ctx),schema,maxTokens:1024,signal,ms:TECH_TIMEOUT,parse});
+  if(r.v)return r.v;throw Object.assign(r.last||new Error(t('err_noans')),{busy:!!r.busy});
 }
 
 // ---------- weekly progress analysis ----------
@@ -2303,27 +2295,14 @@ function localWeekly(st,lang){
 async function askWeekly(key,ctx,lang,signal){
   const S_={type:'STRING'},list=(a,b)=>({type:'ARRAY',items:S_,minItems:a,maxItems:b});
   const schema={type:'OBJECT',properties:{headline:S_,summary:S_,wins:list(1,4),stalls:{type:'ARRAY',items:S_,maxItems:4},recommendations:list(2,3)},required:['headline','summary','wins','stalls','recommendations']};
-  const prompt=I18N[lang].weekPrompt+JSON.stringify(ctx);
-  const call=async(m,extra)=>{const ac=new AbortController(),stop=()=>ac.abort();let late=false;
-    if(signal.aborted)stop();else signal.addEventListener('abort',stop,{once:true});
-    const h=setTimeout(()=>{late=true;ac.abort()},TECH_TIMEOUT);
-    try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1200,...extra}})});
-      if(!r.ok){let x='';try{x=(await r.json()).error.message}catch(e){}throw Object.assign(new Error('HTTP '+r.status+(x?': '+x:'')),{status:r.status})}
-      return await r.json()}
-    catch(e){if(late)throw Object.assign(new Error(t('ai_timeout')),{timeout:true});throw e}
-    finally{clearTimeout(h);signal.removeEventListener('abort',stop)}};
   const str=v=>typeof v==='string'?v.trim():'',arr=(v,n)=>(Array.isArray(v)?v:[]).map(str).filter(Boolean).slice(0,n);
-  const parse=j=>{const c=j.candidates&&j.candidates[0],raw=((c&&c.content&&c.content.parts)||[]).map(p=>p.text||'').join('');
-    try{const o=JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1)),d={headline:str(o.headline),summary:str(o.summary),wins:arr(o.wins,4),stalls:arr(o.stalls,4),recommendations:arr(o.recommendations,3)};
+  const parse=raw=>{
+    try{const o=gJSON(raw),d={headline:str(o.headline),summary:str(o.summary),wins:arr(o.wins,4),stalls:arr(o.stalls,4),recommendations:arr(o.recommendations,3)};
       if(!d.headline||!d.summary||!d.wins.length||!d.recommendations.length||CYR.test([d.headline,d.summary,...d.wins,...d.stalls,...d.recommendations].join(' '))!==(lang==='ru'))throw 0;
       return d}
     catch(e){console.error('[Gemini] bad weekly response:',raw);throw Object.assign(new Error(t('err_nojson')),{parse:true})}};
-  let last=null,busy=false;
-  for(const m of [...new Set([localStorage.getItem('geminiModel'),...GEMINI_MODELS].filter(Boolean))].slice(0,2)){
-    try{let j;try{j=await call(m,{responseSchema:schema,...thinkCfg(m)})}catch(e){if(e.status!==400||!/thinking|schema/i.test(e.message))throw e;j=await call(m,{})}
-      return parse(j)}
-    catch(e){if(signal.aborted)throw e;last=e;if(e.status===503||e.status===429)busy=true;else if(!(e.timeout||e.parse||e.status===404||e.status===500))throw e}}
-  throw Object.assign(last,{busy});
+  const r=await gemChain(key,{models:gModels(),prompt:I18N[lang].weekPrompt+JSON.stringify(ctx),schema,maxTokens:1200,signal,ms:TECH_TIMEOUT,parse});
+  if(r.v)return r.v;throw Object.assign(r.last||new Error(t('err_noans')),{busy:!!r.busy});
 }
 function WeeklyView({r,st}){
   const sec=(k,items,empty)=>html`<div><div class="text-cyan-300 font-bold mt-3 mb-1">${t(k)}</div>${items.length?html`<ul class="list-disc pl-4 space-y-1" data-wa=${k}>${items.map((s,i)=>html`<li key=${i}>${s}</li>`)}</ul>`:html`<div class="text-slate-400" data-wa=${k}>${t(empty)}</div>`}</div>`;
@@ -2994,8 +2973,7 @@ function App(){
     window.location.replace(window.location.pathname+'?v='+Date.now())};
   const verifyKey=async()=>{const k=S.apiKey.trim();if(!k){say(t('sys')+t('needKey'));return}
     setBusy(true);
-    try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',{headers:{'x-goog-api-key':k}});
-      if(!r.ok){let x='';try{x=(await r.json()).error.message}catch(e){}throw new Error('HTTP '+r.status+(x?': '+x:''))}
+    try{await gemFetch(k,'models?pageSize=1',null,{ms:TECH_TIMEOUT});
       up({apiKeyVerified:true});say(t('sys')+t('keyGood'))}
     catch(e){say(t('sys')+t('keyBad',{e:e.message}))}
     setBusy(false)};
