@@ -1,16 +1,19 @@
 // Copyright (c) 2026 Oleksii Popov. All Rights Reserved. Unauthorized copying, modification, or distribution is strictly prohibited.
 const CACHE = 'system-trainer-shell-v28';
 // Локальные пути относительные (./): сайт живёт в подпапке GitHub Pages (https://<user>.github.io/ai-trainer/)
-// CDN-скрипты (Tailwind, React, ReactDOM, htm) тоже в предкэше, чтобы после обновления стили были с первого кадра.
+// CDN-скрипты (React, ReactDOM, htm) тоже в предкэше. Стили — готовый ./app.css (Tailwind больше не грузится с CDN),
+// тексты — ./i18n.ru.js и ./i18n.en.js: оба словаря в предкэше, чтобы смена языка RU ↔ EN работала офлайн.
+const SHELL = ['./app.css', './i18n.ru.js', './i18n.en.js'];
 const PRECACHE_URLS = [
-  './', './index.html', './manifest.webmanifest', './icon.svg',
+  './', './index.html', './manifest.webmanifest', './icon.svg', ...SHELL,
   ...Array.from({ length: 10 }, (_, i) => './assets/bg_' + (i + 1) + '.webp'),
-  'https://cdn.tailwindcss.com/3.4.17',
   'https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js',
   'https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js'
 ];
-const CDN = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
+const CDN = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
+// app.css и словари меняются вместе с index.html, поэтому идут тем же путём Network First (иначе новый index + старые тексты)
+const isShell = p => SHELL.some(s => p.endsWith(s.slice(1)));
 const NET_TIMEOUT = 2000;
 
 self.addEventListener('install', e => {
@@ -36,19 +39,20 @@ self.addEventListener('activate', e => {
 });
 
 // Network First с таймаутом: свежий index.html из сети, а при плохой связи через 2 с — из кэша.
-function networkFirst(e) {
+function networkFirst(e, key) {
+  key = key || './index.html';
   const net = fetch(e.request.url, { cache: 'no-cache' }).then(r => {
     if (r && r.ok) {
       const copy = r.clone();
-      caches.open(CACHE).then(c => c.put('./index.html', copy));
+      caches.open(CACHE).then(c => c.put(key, copy));
     }
     return r;
   });
   e.waitUntil(net.catch(() => {}));
   const timeout = new Promise(res => setTimeout(res, NET_TIMEOUT, null));
   return Promise.race([net, timeout])
-    .then(r => r || caches.match('./index.html').then(c => c || net))
-    .catch(() => caches.match('./index.html').then(c => c || Response.error()));
+    .then(r => r || caches.match(key).then(c => c || net))
+    .catch(() => caches.match(key).then(c => c || Response.error()));
 }
 
 // Cache First: из кэша, при промахе — сеть с дозаписью в кэш.
@@ -77,6 +81,10 @@ self.addEventListener('fetch', e => {
 
   if (req.mode === 'navigate' || (url.origin === location.origin && url.pathname.endsWith('/index.html'))) {
     e.respondWith(networkFirst(e));
+    return;
+  }
+  if (url.origin === location.origin && isShell(url.pathname)) {
+    e.respondWith(networkFirst(e, '.' + url.pathname.slice(url.pathname.lastIndexOf('/'))));
     return;
   }
   // Папка картинок (в подпапке Pages путь вида /ai-trainer/assets/...) — Cache First
