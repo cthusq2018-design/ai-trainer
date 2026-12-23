@@ -64,6 +64,8 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 const {useState,useEffect,useRef}=React;
 const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
+// two tabs: every real write bumps REV; a tab that sees a newer REV from elsewhere stops saving until the player chooses
+const REV=KEY+'-rev',PRE=KEY+'-pre-i18n',PRE_SEEN=PRE+'-seen',PRE_DAYS=30,ADOPT_MS=1500;
 const APP_VERSION="1.7.1",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
@@ -181,6 +183,7 @@ nu_meal:"Пример приёма пищи: {x}",
 nu_disc:"Порции — ориентир для сбалансированного питания под твой вес и цель, а не строгая медицинская диета.",
 lvup_tag:" · НОВЫЙ УРОВЕНЬ",
 save_fail:"Не удалось сохранить прогресс на устройстве (память браузера переполнена или недоступна). Сделай экспорт в «Настройках».",
+sync_stale:"Прогресс изменён в другой вкладке. Сохранение здесь на паузе, чтобы ничего не затереть.",sync_load:"Загрузить",sync_keep:"Оставить мои",sync_loaded:"Загружен прогресс из другой вкладки.",sync_kept:"Сохранены данные этой вкладки.",
 dpw_title:"Тренировок в неделю",
 dpw_note:"Сколько дней в неделю ты планируешь тренироваться. Это учитывают календарь, недельный анализ и ИИ-тренер; менять можно в любой момент.",
 dpw_wz:"Сколько дней в неделю ты готов тренироваться? Потом это можно изменить в «Сканере».",
@@ -908,6 +911,7 @@ nu_meal:"Meal example: {x}",
 nu_disc:"Portions are a guide to balanced eating for your weight and goal, not a strict medical diet.",
 lvup_tag:" · LEVEL UP",
 save_fail:"Progress could not be saved on this device (browser storage is full or unavailable). Export a backup in Settings.",
+sync_stale:"Progress changed in another tab. Saving here is paused so nothing gets overwritten.",sync_load:"Load",sync_keep:"Keep mine",sync_loaded:"Loaded progress from the other tab.",sync_kept:"This tab's data has been saved.",
 dpw_title:"Workouts per week",
 dpw_note:"How many days a week you plan to train. The calendar, the weekly analysis and the AI coach use it; change it any time.",
 dpw_wz:"How many days a week are you ready to train? You can change it later in the Scanner.",
@@ -2122,11 +2126,17 @@ function migrate(s){
   if(s.name===R.hunter)o.name='';
   return o;
 }
+const revOf=()=>{try{return +localStorage.getItem(REV)||0}catch(e){return 0}};
+const validSave=raw=>{try{const p=JSON.parse(raw||'null');return !!(p&&p.quest&&Array.isArray(p.quest.ex)&&TYPES.includes(p.quest.type)&&(p.lang==='ru'||p.lang==='en')&&p.level>0)}catch(e){return false}};
+// the old pre-translation copy is removed only PRE_DAYS after this device first saw it AND only while the main save is valid
+function prunePre(now=Date.now()){try{if(!localStorage.getItem(PRE)){localStorage.removeItem(PRE_SEEN);return}
+  const seen=+localStorage.getItem(PRE_SEEN)||0;if(!seen||seen>now){localStorage.setItem(PRE_SEEN,String(now));return}
+  if(now-seen>=PRE_DAYS*864e5&&validSave(localStorage.getItem(KEY))){localStorage.removeItem(PRE);localStorage.removeItem(PRE_SEEN)}}catch(e){}}
 function load(){
   try{
     const raw=localStorage.getItem(KEY),p=JSON.parse(raw||'null');
     if(!p||!p.quest||!Array.isArray(p.quest.ex)||!TYPES.includes(p.quest.type))return init();
-    if(!p.lang)try{if(!localStorage.getItem(KEY+'-pre-i18n'))localStorage.setItem(KEY+'-pre-i18n',raw)}catch(e){}
+    if(!p.lang)try{if(!localStorage.getItem(PRE))localStorage.setItem(PRE,raw)}catch(e){}
     const s=migrate(p),lang=s.lang==='en'?'en':'ru',d=init(lang);
     const inv={...d.inv,...(s.inv&&typeof s.inv==='object'?s.inv:{})};
     inv.plates=inv.plates&&typeof inv.plates==='object'?inv.plates:{};
@@ -2915,7 +2925,21 @@ function App(){
   LANG=S.lang==='en'?'en':'ru';XN=S.xnames||{};WHO={sex:S.sex,age:S.age};RK=hasRack(S.inv);
   useEffect(()=>{setS(s=>({...s,...normQuest(s.quest,s.xnames)}))},[S.lang,S.quest.id]);
   // a failed save is never silent: a short warning, at most once per 30 s
-  const saveWarn=useRef(0);useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(Date.now()-saveWarn.current>30000){saveWarn.current=Date.now();say(t('sys')+t('save_fail'))}}},[S]);
+  // two tabs: a write from another tab (newer REV) pauses saving here; writes right after a load only adopt the data (no REV bump)
+  const saveWarn=useRef(0),rev=useRef(revOf()),stR=useRef(false),adopt=useRef(Date.now()+ADOPT_MS),Sr=useRef(S),[stale,setStale]=useState(false);Sr.current=S;
+  const save=(s,force)=>{try{const js=JSON.stringify(s),cur=revOf();
+      if(localStorage.getItem(KEY)===js){rev.current=Math.max(rev.current,cur);return}
+      if(!force&&cur>rev.current){stR.current=true;setStale(true);return}
+      localStorage.setItem(KEY,js);const n=Date.now()<adopt.current?cur:cur+1;if(n!==cur)localStorage.setItem(REV,String(n));rev.current=n}
+    catch(e){if(Date.now()-saveWarn.current>30000){saveWarn.current=Date.now();say(t('sys')+t('save_fail'))}}};
+  useEffect(()=>{if(!stR.current)save(S)},[S]);
+  useEffect(()=>{prunePre();const h=e=>{if(e.key!==KEY&&e.key!==REV)return;
+      try{if(revOf()>rev.current&&localStorage.getItem(KEY)!==JSON.stringify(Sr.current)){stR.current=true;setStale(true)}}catch(er){}};
+    window.addEventListener('storage',h);return()=>window.removeEventListener('storage',h)},[]);
+  const syncLoad=()=>{const n=load();rev.current=revOf();adopt.current=Date.now()+ADOPT_MS;stR.current=false;setStale(false);setS(n);LANG=n.lang==='en'?'en':'ru';say(t('sys')+t('sync_loaded'))};
+  const syncKeep=()=>{stR.current=false;setStale(false);adopt.current=0;save(Sr.current,true);say(t('sys')+t('sync_kept'))};
+  const syncBar=stale&&html`<div class="fixed left-0 right-0 z-[66] px-4" data-sync style=${{top:'calc(env(safe-area-inset-top,0px) + var(--rbar,0px) + 8px)'}}><div class="pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-amber-100"><div>${t('sync_stale')}</div>
+    <div class="grid grid-cols-2 gap-2 mt-2"><button class="btn btnp text-xs min-h-[44px]" data-act="sync-load" onClick=${syncLoad}>${t('sync_load')}</button><button class="btn text-xs min-h-[44px]" data-act="sync-keep" onClick=${syncKeep}>${t('sync_keep')}</button></div></div></div>`;
   useEffect(()=>{toTop()},[tab]);
   useEffect(()=>{document.documentElement.lang=LANG;document.title=t('appTitle');setToast('');
     const meta=(n,v)=>{const el=document.querySelector('meta[name="'+n+'"]');if(el)el.setAttribute('content',v)};meta('apple-mobile-web-app-title',t('appShort'));meta('claude:search',t('appDesc'))},[S.lang]);
@@ -3022,7 +3046,7 @@ function App(){
   const reset=()=>{setS(demo(S.lang));setTab(0);say(t('sys')+t('demoDone'))};
   const resetAll=()=>{setS(init(S.lang));setTab(0)};
   const finishInit=({m,inv,name,dpw,wsd})=>{const n={...S,name,daysPerWeek:dpwOf(dpw),weekStartDay:wsdOf(wsd),inited:true,inv,homeInventory:null,gymInventory:null,inventoryMode:null,meas:[m],lastMeasTs:Date.now(),lastMeasDay:1,qi:nextQuote()};n.quest=build(n,n.type);setS(n);if(canAI(n))runAI(n,false)};
-  if(!S.inited)return html`<${React.Fragment}><${Pirate}/>${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}<${Wizard} base=${S.inv} onDone=${finishInit} lang=${S.lang} up=${up}/><//>`;
+  if(!S.inited)return html`<${React.Fragment}><${Pirate}/>${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}<${Wizard} base=${S.inv} onDone=${finishInit} lang=${S.lang} up=${up}/>${syncBar}<//>`;
   const T=[['tab_quest','target'],['tab_scan','scan'],['tab_inv','pack'],['tab_set','cpu'],['tab_stats','chart']];
   return html`<${React.Fragment}><${Pirate}/><div class="max-w-md mx-auto px-4 pb-28" style=${{paddingTop:'calc(1rem + max(0px, var(--rbar,0px) - env(safe-area-inset-top,0px)))'}}>
     ${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}
@@ -3030,6 +3054,7 @@ function App(){
     ${ai&&html`<${AIProgress} ai=${ai} onCancel=${cancelAI} onRetry=${genAI} onLocal=${localAI} onClose=${()=>setAi(null)}/>`}
     ${toast&&html`<div class="toast fixed left-0 right-0 z-[65] px-4" style=${{top:'calc(env(safe-area-inset-top,0px) + var(--rbar,0px) + '+(boot?92:8)+'px)'}}><div class="pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-violet-100">${toast}</div></div>`}
     ${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}
+    ${syncBar}
     ${(tab===0||restOn)&&html`<div style=${{display:tab===0?'':'none'}} data-quest-tab><${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)} onWeekly=${()=>runWeekly(false)} onRest=${setRestOn}/></div>`}
     ${tab===1&&html`<${Scanner} S=${S} up=${up} say=${say}/>`}
     ${tab===2&&html`<${Inventory} S=${S} setInv=${setInv} mode=${withProf(S).inventoryMode} onMode=${setInvMode}/>`}
