@@ -31,6 +31,8 @@ body{margin:0;background:#04060f;background-image:radial-gradient(circle at 20% 
 .btng{border-color:rgba(52,211,153,.8);background:rgba(5,150,105,.25);color:#a7f3d0}
 .glow{text-shadow:0 0 8px rgba(56,189,248,.8)}
 input{background:rgba(2,6,23,.8);border:1px solid rgba(100,116,139,.6);border-radius:8px;padding:.5rem .6rem;color:#e0f2fe;width:100%;font:inherit}
+/* below 16px iOS Safari zooms the page on focus; app.css loads later and resets the size, hence !important */
+input,select,textarea{font-size:16px!important}
 input:focus{outline:none;border-color:#22d3ee;box-shadow:0 0 8px rgba(34,211,238,.5)}
 nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 @keyframes sl{from{transform:translateY(-20px);opacity:0}to{transform:none;opacity:1}}
@@ -318,6 +320,9 @@ const PL=[0.5,1.25,2.5,5,10,15,20];
 const derive=inv=>{const pl=inv.plates||{},n=d=>Math.max(0,Math.floor(+pl[d]||0)),per=PL.reduce((s,d)=>s+d*Math.floor(n(d)/2),0),dper=PL.reduce((s,d)=>s+d*Math.floor(n(d)/4),0),m=PL.find(d=>n(d)>=2),bar=Math.max(0,+inv.barWeight||0),hd=Math.max(0,+inv.dbHandle||0);return {maxWeight:+(bar+2*per).toFixed(2),dbMax:+(hd+2*dper).toFixed(2),step:m?+(2*m).toFixed(2):2.5}};
 const patchInv=(inv,p)=>{const n={...inv,...p};return ['plates','barWeight','dbHandle'].some(k=>k in p)?{...n,...derive(n)}:n};
 const MF=['h','w','c','t','b','th','n'];
+// sane limits (kg / cm): new and edited records only, saved ones are never changed
+const MLIM={h:[100,250],w:[25,350],c:[40,220],t:[30,250],b:[10,80],th:[20,130],n:[15,80],hp:[40,250]};
+const measErr=(get,f)=>{for(const k of f?[...MF,'hp']:MF){const s=String(get(k)??'').trim();if(!s&&k!=='h'&&k!=='w')continue;const v=parseFloat(s.replace(',','.')),[a,b]=MLIM[k];if(!(v>=a&&v<=b))return t('sc_range',{f:t('mf_'+k),a,b,u:unit(k)})}return ''};
 let RQ=[],LBG=0;
 function nextBg(){let b;do{b=1+Math.floor(Math.random()*10)}while(b===LBG);LBG=b;return b}
 function nextQuote(){
@@ -469,8 +474,13 @@ const T_STAND=['overhead_press','kb_press','band_ohp','squat','front_squat','smi
 const TRE=k=>new RegExp(I18N.ru[k]+'|'+I18N.en[k],'i'),T_LIE_RE=TRE('techLieRe'),T_OVER_RE=TRE('techOverRe'),T_BENCH_RE=TRE('techBenchRe');
 const tFam=e=>{const n=String(e.n);if(T_STAND.includes(n))return 'standing';if(T_LIE.includes(n))return 'lying';if(I18N.en.ex[n])return '';
   const s=[e.name,e.nameEn,n].filter(Boolean).join(' ');return T_LIE_RE.test(s)||/bench|floor press/i.test(s)?'lying':T_OVER_RE.test(s)?'standing':''};
-const techBad=(e,txt)=>{const f=tFam(e),s=String(txt||'');return f==='standing'?T_LIE_RE.test(s):f==='lying'?T_OVER_RE.test(s)||(T_FLOOR.includes(String(e.n))&&T_BENCH_RE.test(s)):false};
-const techTxt=d=>d?[d.grip,d.setup,...(d.steps||[]),...(d.mistakes||[])].join(' '):'';
+// only positive instructions count: "do not lie down", "the bar lying on the floor" and the mistakes list never reject a breakdown;
+// a lying press is refused only when the text is about a standing press and never puts the player on the floor / bench
+const TUNTIL=['ru','en'].map(l=>new RegExp(I18N[l].techUntilRe,'gi')),TNEG=['ru','en'].map(l=>new RegExp(I18N[l].techNegRe,'gi')),TOBJ=new RegExp(I18N.ru.techObjRe+'|'+I18N.en.techObjRe,'gi');
+const techPos=txt=>{let s=String(txt||'');TUNTIL.forEach(r=>{s=s.replace(r,'$1 ')});TNEG.forEach(r=>{s=s.replace(r,' ')});return s.replace(TOBJ,' ')};
+const techBad=(e,txt)=>{const f=tFam(e);if(!f)return false;const s=techPos(txt),lie=T_LIE_RE.test(s),bench=T_BENCH_RE.test(s);
+  return f==='standing'?lie||bench:(T_OVER_RE.test(s)&&!lie&&!bench)||(T_FLOOR.includes(String(e.n))&&bench)};
+const techTxt=d=>d?[d.grip,d.setup,...(d.steps||[])].join('. '):'';
 const insOf=e=>{const d=D(),x=d.ex[e.n],bar=isBarEx(e),alt=bar?(RK?d.rkIns:d.nrIns)[e.n]:null,fl=Object.values(FLN).includes(e.n),
     ai=[LANG==='ru'?e.ins:e.insEn,e.ins,e.insEn].find(a=>a&&a.filter(Boolean).length&&!foreign(a.join(' '))&&!(bar&&!RK&&RACK_RE.test(a.join(' ')))&&!techBad(e,a.join(' '))),own=!!ai&&!alt;
   const a=(alt||(fl?d.fli:own?ai:x?x.i:d.gen[e.m]||d.gen.core));const list=(Array.isArray(a)?a:a.split('|')).filter(Boolean);
@@ -697,11 +707,27 @@ const validSave=raw=>{try{const p=JSON.parse(raw||'null');return !!(p&&p.quest&&
 function prunePre(now=Date.now()){try{if(!localStorage.getItem(PRE)){localStorage.removeItem(PRE_SEEN);return}
   const seen=+localStorage.getItem(PRE_SEEN)||0;if(!seen||seen>now){localStorage.setItem(PRE_SEEN,String(now));return}
   if(now-seen>=PRE_DAYS*864e5&&validSave(localStorage.getItem(KEY))){localStorage.removeItem(PRE);localStorage.removeItem(PRE_SEEN)}}catch(e){}}
+// a damaged main save is never just overwritten: its text goes to -broken and the last good copy (-good, taken once per start) is loaded
+const GOOD=KEY+'-good',BROKEN=KEY+'-broken';let SNAP=false,LOADNOTE=null;
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v),okEx=e=>isObj(e)&&typeof e.n==='string'&&!!e.n;
+const okShape=p=>isObj(p)&&isObj(p.quest)&&Array.isArray(p.quest.ex)&&TYPES.includes(p.quest.type);
+// an import is stricter than a start: a file with any broken part is refused before the current progress is touched
+const okImport=d=>okShape(d)&&d.quest.ex.every(okEx)&&Number.isFinite(d.level)&&d.level>=1&&(d.inv==null||isObj(d.inv))&&['meas','history'].every(k=>d[k]==null||Array.isArray(d[k])&&d[k].every(isObj));
+const dropCopies=()=>{try{localStorage.removeItem(GOOD);localStorage.removeItem(BROKEN)}catch(e){}};
 function load(){
-  try{
-    const raw=localStorage.getItem(KEY),p=JSON.parse(raw||'null');
-    if(!p||!p.quest||!Array.isArray(p.quest.ex)||!TYPES.includes(p.quest.type))return init();
-    if(!p.lang)try{if(!localStorage.getItem(PRE))localStorage.setItem(PRE,raw)}catch(e){}
+  let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}
+  if(!raw||raw==='null')return init();
+  try{const s=hydrate(JSON.parse(raw),raw);if(!SNAP&&s.inited){SNAP=true;try{if(localStorage.getItem(GOOD)!==raw)localStorage.setItem(GOOD,raw)}catch(e){}}return s}
+  catch(e){try{localStorage.setItem(BROKEN,raw)}catch(er){}
+    try{const g=localStorage.getItem(GOOD);if(g){const s=hydrate(JSON.parse(g),g);LOADNOTE='ld_restored';return s}}catch(er){}
+    LOADNOTE='ld_broken';return init()}
+}
+// parsed save -> full state merged with the defaults; throws when the data cannot be used
+function hydrate(p,raw){
+    if(!okShape(p))throw new Error('bad save');
+    const ex0=p.quest.ex.filter(okEx);if(p.quest.ex.length&&!ex0.length)throw new Error('bad quest');
+    p={...p,quest:{...p.quest,ex:ex0},level:Math.max(1,Math.floor(+p.level)||1),xp:Math.max(0,+p.xp||0),...(Array.isArray(p.history)?{history:p.history.filter(isObj)}:{}),...(Array.isArray(p.meas)?{meas:p.meas.filter(isObj)}:{})};
+    if(!p.lang&&raw)try{if(!localStorage.getItem(PRE))localStorage.setItem(PRE,raw)}catch(e){}
     const s=migrate(p),lang=s.lang==='en'?'en':'ru',d=init(lang);
     const inv={...d.inv,...(s.inv&&typeof s.inv==='object'?s.inv:{})};
     inv.plates=inv.plates&&typeof inv.plates==='object'?inv.plates:{};
@@ -712,7 +738,6 @@ function load(){
     const toSec=e=>{if(!isTimedExercise(e))return e;const x=LIB.find(l=>l.n===e.n&&l.timed),u={...e,...TIMED};
       return x&&!e.fin&&e.done==null&&!e.sets&&e.r<10?{...u,s:x.s,r:e.light?Math.max(5,Math.round(x.r*0.6)):x.r}:u};
     return withProf({...d,...s,...normQuest({...s.quest,ex:s.quest.ex.map(toSec)},obj(s.xnames)),lang,inv,rank,exerciseStats:obj(s.exerciseStats),benchmarks:obj(s.benchmarks),techCache:capTech(obj(s.techCache)),exerciseProfile:obj(s.exerciseProfile),calibDismissed:!!s.calibDismissed,scanSeen:!!s.scanSeen,dailyLog:obj(s.dailyLog),dailyLogSince:+s.dailyLogSince>0?+s.dailyLogSince:Date.now(),weeklyReports:Array.isArray(s.weeklyReports)?s.weeklyReports.filter(r=>r&&r.report!==undefined||r&&r.stats):[],lastWeeklyAnalysisAt:+s.lastWeeklyAnalysisAt>0?+s.lastWeeklyAnalysisAt:null,weeklyLaterUntil:+s.weeklyLaterUntil>0?+s.weeklyLaterUntil:null,sex:s.sex==='f'?'f':'m',examPostponedUntil:s.examPostponedUntil>0?+s.examPostponedUntil:null,age:s.age>=10&&s.age<=100?Math.floor(s.age):null,fitness:LEVELS.includes(s.fitness)?s.fitness:'mid',injuries:Array.isArray(s.injuries)?INJURIES.filter(k=>s.injuries.includes(k)):[],sound:s.sound!==false,daysPerWeek:dpwOf(s.daysPerWeek),weekStartDay:wsdOf(s.weekStartDay),trainedDates:Array.isArray(s.trainedDates)?cleanDates(s.trainedDates):seedDates(s.history),daily:s.daily&&typeof s.daily==='object'?s.daily:null,type:s.quest.type,prog:s.prog||d.prog,stats:{...d.stats,...s.stats},history:Array.isArray(s.history)?s.history:d.history,meas:Array.isArray(s.meas)&&s.meas.length?s.meas:d.meas,lastMuscles:Array.isArray(s.lastMuscles)?s.lastMuscles:[],inited:s.inited!==false,lastMeasTs:s.lastMeasTs||Date.now(),lastMeasDay:s.lastMeasDay??s.day??1,avatarId:typeof s.avatarId==='string'?s.avatarId:null,profileReport:pfValid(s.profileReport),dayLog:Array.isArray(s.dayLog)?s.dayLog:[],mTrain:s.mTrain&&typeof s.mTrain==='object'?s.mTrain:{}});
-  }catch(e){return init()}
 }
 const rankOf=l=>l<5?'E':l<10?'D':l<20?'C':l<30?'B':l<45?'A':'S';
 const fmt=n=>+(+n).toFixed(2);
@@ -792,11 +817,11 @@ async function askTech(key,ctx,lang,signal,bad){
       const all=[d.grip,d.setup,...d.steps,...d.mistakes].join(' ');
       if(!d.grip||!d.setup||!d.steps.length||!d.mistakes.length||CYR.test(all)!==(lang==='ru'))throw 0;
       // no rack: a breakdown that still talks about racks is rejected (the next model is tried), never shown
-      if(ctx.uses_barbell&&ctx.barbellRack===false&&RACK_RE.test(all))throw 0;
+      if(ctx.uses_barbell&&ctx.barbellRack===false&&RACK_RE.test(all))throw {other:1};
       // a breakdown of another exercise (floor press for the standing press and vice versa) is rejected the same way
-      if(bad&&bad(all))throw {other:1};
+      if(bad&&bad(techTxt(d)))throw {other:1};
       return d}
-    catch(e){if(e&&e.other)console.warn('[Gemini] technique of another exercise rejected:',ctx.id);else console.error('[Gemini] bad technique response:',raw);throw Object.assign(new Error(t('err_nojson')),{parse:true})}};
+    catch(e){if(e&&e.other)console.warn('[Gemini] technique of another exercise rejected:',ctx.id);else console.error('[Gemini] bad technique response:',raw);throw Object.assign(new Error(t(e&&e.other?'err_other':'err_nojson')),{parse:true})}};
   const r=await gemChain(key,{models:gModels(),prompt:I18N[lang].techPrompt+JSON.stringify(ctx),schema,maxTokens:1024,signal,ms:TECH_TIMEOUT,parse});
   if(r.v)return r.v;throw Object.assign(r.last||new Error(t('err_noans')),{busy:!!r.busy});
 }
@@ -970,7 +995,8 @@ async function checkVersion(){const ac=new AbortController(),tm=setTimeout(()=>a
   catch(e){return {ok:false}}finally{clearTimeout(tm)}}
 const lastCheck=()=>{try{return localStorage.getItem(LUC)}catch(e){return null}};
 const fmtDT=iso=>{const d=new Date(iso);return iso&&!isNaN(d)?d.toLocaleString(locale()):t('never')};
-const Boot=({lc,onClose})=>html`<div class="fixed left-0 right-0 z-[60] px-4 pointer-events-none" style=${{top:'calc(env(safe-area-inset-top,0px) + 8px)'}}><div class="toast pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-violet-100 pointer-events-auto flex gap-3 items-start"><div class="flex-1"><div class="font-bold text-violet-200">${t('sys')}${t('boot_build',{v:APP_VERSION})}</div><div class="text-slate-300 mt-1">${t('boot_last',{t:fmtDT(lc)})}</div></div><button class="text-slate-300 text-base leading-none px-1" aria-label=${t('close')} onClick=${onClose}>✕</button></div></div>`;
+const Boot=({lc,onClose})=>{const cb=useRef(onClose);cb.current=onClose;useEffect(()=>{const f=()=>cb.current();document.addEventListener('click',f,{capture:true,once:true});return()=>document.removeEventListener('click',f,{capture:true})},[]);
+  return html`<div class="fixed left-0 right-0 z-[60] px-4 pointer-events-none" data-boot style=${{top:'calc(env(safe-area-inset-top,0px) + var(--rbar,0px) + 8px)'}}><div class="toast pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-violet-100 flex gap-3 items-start"><div class="flex-1"><div class="font-bold text-violet-200">${t('sys')}${t('boot_build',{v:APP_VERSION})}</div><div class="text-slate-300 mt-1">${t('boot_last',{t:fmtDT(lc)})}</div></div><button class="text-slate-300 text-base leading-none px-1 pointer-events-auto" aria-label=${t('close')} onClick=${onClose}>✕</button></div></div>`};
 const Installing=({pct})=>html`<div class="fixed inset-0 z-[80] flex flex-col items-center justify-center px-8 text-center" style=${{background:'#04060f'}}><div class="text-violet-300 text-sm tracking-widest mb-3">[${t('appShort')}]</div><div class="text-white font-semibold mb-1">${t('installing')}</div><div class="text-slate-400 text-xs mb-5">${t('dontClose')}</div><div class="w-full max-w-xs h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-violet-500" style=${{width:(pct||5)+'%',transition:'width .3s'}}></div></div></div>`;
 const Pirate=()=>LICENSED?null:html`<div role='alert' class='sticky top-0 z-[90] bg-rose-900 border-b border-rose-400 text-rose-50 text-xs font-bold text-center px-3 py-2'>⚠ ${t('sys')}${t('pirate')}</div>`;
 const LangSw=({lang,up,sm})=>html`<div class="flex gap-1" role="group" aria-label="RU / EN">${['ru','en'].map(l=>html`<button key=${l} type="button" data-lang=${l} aria-pressed=${lang===l} class=${'btn '+(sm?'!py-0.5 !px-2 text-[10px] ':'flex-1 text-xs ')+(lang===l?'btnp':'')} onClick=${()=>up({lang:l})}>${l.toUpperCase()}</button>`)}</div>`;
@@ -983,7 +1009,7 @@ const Sensei=({i,bg,onNew})=>{const d=D(),ch=(I18N.ru.quotes[i]||I18N.ru.quotes[
     <img key=${'p'+b} src=${'assets/bg_'+b+'.webp'} alt='' class='hidden' onError=${()=>setBad(x=>({...x,[b]:1}))}/>
     <div class='absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/80 to-slate-950/45'></div>
     <div class='relative z-10 p-3 min-h-[168px] flex flex-col'>
-      <div class='flex justify-between items-center'><span class='text-[10px] px-2 py-0.5 rounded-full border border-violet-400/60 text-violet-200 bg-slate-950/50'>${d.qb[ch]}</span>${onNew&&html`<button class='text-cyan-300 p-1 rounded-full bg-slate-950/50' onClick=${onNew}><${Ic} n='rot' c='w-4 h-4'/></button>`}</div>
+      <div class='flex justify-between items-center'><span class='text-[10px] px-2 py-0.5 rounded-full border border-violet-400/60 text-violet-200 bg-slate-950/50'>${d.qb[ch]}</span>${onNew&&html`<button class='text-cyan-300 p-1 rounded-full bg-slate-950/50' aria-label=${t('a_newq')} onClick=${onNew}><${Ic} n='rot' c='w-4 h-4'/></button>`}</div>
       <div class='flex-1 flex items-center py-2'><div key=${i+LANG} class='qfade max-w-[78%] text-sm font-semibold italic text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]'>«${text}»</div></div>
       <div class='text-xs text-violet-200 text-right drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'>— ${d.qa[ch][0]}, «${d.qa[ch][1]}»</div></div></div>`};
 const toTop=()=>{window.scrollTo(0,0);const s=document.scrollingElement;if(s)s.scrollTop=0;document.documentElement.scrollTop=0;document.body.scrollTop=0;document.querySelectorAll('.overflow-y-auto').forEach(el=>{el.scrollTop=0})};
@@ -1109,8 +1135,12 @@ function RestBar({rest,label,onOpen,onPlus,onSkip}){const n=useTick(),rl=remOf(r
       <button type="button" class="btn tap !px-2 !py-1 text-[11px] shrink-0 whitespace-nowrap" data-act="rb-plus30" onClick=${onPlus}>${t('rb_plus30')}</button>
       <button type="button" class="unx" data-act="rb-skip" aria-label=${t('skipRest')} title=${t('skipRest')} onClick=${ev=>{ev.stopPropagation();onSkip()}}>✕</button></div>
     <div class="h-1 rounded bg-slate-800 overflow-hidden mt-1.5"><div class="h-full" data-rb-bar style=${{width:(rest.dur>0?Math.max(0,Math.min(100,(rest.end-n)/rest.dur*100)):0)+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)',transition:'width .25s linear'}}></div></div></div></div>`}
+const RESTK=KEY+'-rest';
+const restIn=S=>{try{const o=JSON.parse(localStorage.getItem(RESTK)||'null'),r=o&&o.rest;return o&&o.q===S.quest.id&&!S.dayDone&&isObj(r)&&isObj(r.nx)&&typeof r.nx.n==='string'&&r.end>Date.now()&&r.end<Date.now()+36e5?r:null}catch(e){return null}};
+let OPENC={q:null,m:{}}; // open cards of the current quest: kept while another tab is shown
 function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown,goProfile}){
-  const [open,setOpen]=useState({}),[rest,setRest]=useState(null);useEffect(()=>{if(!rest||rest.min)return;const iv=setInterval(()=>setRest(r=>r&&{...r,qi:nextQuote(),bg:nextBg(),k:(r.k||0)+1,fact:(r.fact+1)%I18N.ru.waterFacts.length}),10000);return()=>clearInterval(iv)},[!rest,rest&&rest.min]);const due=Math.max(S.day-S.lastMeasDay,Math.floor((Date.now()-S.lastMeasTs)/864e5))>=MEAS_DAYS,weekSince=S.lastWeeklyAnalysisAt||(S.history.length?hts(S.history[0]):NaN),weekDue=S.history.length>0&&Number.isFinite(weekSince)&&Date.now()-weekSince>=WEEK_MS&&!(S.weeklyLaterUntil>Date.now()),q=S.quest,need=S.level*100,done=q.ex.filter(e=>e.done!=null).length;
+  const [open,setOpen]=useState(()=>OPENC.q===S.quest.id?OPENC.m:{}),[rest,setRest]=useState(()=>restIn(S)),first=useRef(true);OPENC={q:S.quest.id,m:open};
+  useEffect(()=>{try{if(rest)localStorage.setItem(RESTK,JSON.stringify({q:S.quest.id,rest}));else localStorage.removeItem(RESTK)}catch(e){}},[rest]);useEffect(()=>{if(!rest||rest.min)return;const iv=setInterval(()=>setRest(r=>r&&{...r,qi:nextQuote(),bg:nextBg(),k:(r.k||0)+1,fact:(r.fact+1)%I18N.ru.waterFacts.length}),10000);return()=>clearInterval(iv)},[!rest,rest&&rest.min]);const due=Math.max(S.day-S.lastMeasDay,Math.floor((Date.now()-S.lastMeasTs)/864e5))>=MEAS_DAYS,weekSince=S.lastWeeklyAnalysisAt||(S.history.length?hts(S.history[0]):NaN),weekDue=S.history.length>0&&Number.isFinite(weekSince)&&Date.now()-weekSince>=WEEK_MS&&!(S.weeklyLaterUntil>Date.now()),q=S.quest,need=S.level*100,done=q.ex.filter(e=>e.done!=null).length;
   // detailed technique: shown from the quest or the shared cache, the network is used only when both are empty
   const [tui,setTui]=useState({}),[tm,setTm]=useState(null),tac=useRef(null);useEffect(()=>()=>tac.current?.abort(),[]);
   // barbell lifts are cached per rack state (id|rack / id|floor), so a rack breakdown never shows up without a rack and vice versa
@@ -1159,7 +1189,7 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown,goProfile}
   const factRef=useRef(Math.floor(Math.random()*6));
   const closeRest=()=>{stopBeeps();setRest(null)};
   // a new quest, a finished day or leaving the tab stops the timer (card and bar) and silences the countdown
-  useEffect(()=>{setRest(null)},[q.id,S.dayDone]);useEffect(()=>{if(!rest)stopBeeps();onRest&&onRest(!!rest)},[!rest]);useEffect(()=>()=>{stopBeeps();onRest&&onRest(false)},[]);
+  useEffect(()=>{if(first.current){first.current=false;return}setRest(null)},[q.id,S.dayDone]);useEffect(()=>{if(!rest)stopBeeps();onRest&&onRest(!!rest)},[!rest]);useEffect(()=>()=>{stopBeeps();onRest&&onRest(false)},[]);
   const minRest=v=>setRest(r=>r&&{...r,min:v});
   const add30=ev=>{ev&&ev.stopPropagation();setRest(r=>{if(!r)return r;const e=Math.max(r.end,Date.now())+30000;return {...r,end:e,dur:Math.max(r.dur||0,e-Date.now())}})};
   // the minimized bar says "Go!" at 0, then fades out and closes by itself (the final signal has already played)
@@ -1248,9 +1278,9 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown,goProfile}
           ${shown&&(d?html`<${TechView} d=${d} onRefresh=${sp(()=>loadTech(e))}/>`:html`<div class="pn pv p-2 mt-2 text-slate-200" data-tech-base><ol class="list-decimal pl-4 space-y-1">${insOf({n:e.n,e:e.e,m:e.m}).map((s,k)=>html`<li key=${k}>${s}</li>`)}</ol><button class="btn text-xs mt-2" data-act="tech-refresh" onClick=${sp(()=>loadTech(e))}>↻ ${t('tech_refresh')}</button></div>`)}</div>`})()}
         <div class="text-violet-200 font-bold mt-3 mb-2">${t('h_sets')}</div>${canAdj(e)&&html`<div class="mb-3" data-adj><div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="adj-down" onClick=${sp(()=>adj(i,-1))}>${t('adj_down')}</button><button class="btn text-xs" data-act="adj-up" onClick=${sp(()=>adj(i,1))}>${t('adj_up')}</button></div><div class="text-[10px] text-slate-500 mt-1">${t('adj_note')}</div></div>`}<div class=${e.fin||S.dayDone?'opacity-60 pointer-events-none':''}>
         ${ss.map((v,j)=>{const dv=draftOf(e,j),u=t(isTimedExercise(e)?'sec_short':'reps_short'),st=isTimedExercise(e)?5:1,fixed=v!=null&&e.draft?.[j]==null;return html`<div key=${j} data-set=${j} class="mb-3"><div class="flex justify-between items-center gap-2 min-w-0 text-slate-300 mb-1" data-set-head><span class="min-w-0 break-words">${t('setN',{n:j+1})}${showW&&html` <span class="text-slate-400" data-set-w>· ${wLabel(tw(e,j),setN(e,j)===e.n?e.e:(e.setTargets?.[j]?.e||e.vr?.e||e.e),setN(e,j))}</span>`}${setN(e,j)!==e.n&&html` <span class="ml-1 px-1.5 py-0.5 rounded-full border border-violet-400/60 text-[10px] text-violet-200" data-set-var=${setN(e,j)}>↻ ${t('adj_badge',{x:exName(setN(e,j))})}</span>`}</span><span class="flex items-center gap-1 shrink-0"><span class=${'whitespace-nowrap '+(v==null?'text-slate-500':'text-emerald-300')} data-set-val>${v==null?'—':'✓ '+v} / ${tr(e,j)} ${u}</span>${v!=null&&canUn(e)&&html`<button type="button" data-act="undo-set" aria-label=${t('undo_aria',{n:j+1})} title=${t('undo_aria',{n:j+1})} class="unx pointer-events-auto" onClick=${sp(()=>undoSet(i,j))}>✕</button>`}</span></div>
-          <div class="flex items-center gap-2"><button class="btn tap inline-flex items-center justify-center" data-act="minus" onClick=${sp(()=>setDraft(i,j,Math.max(0,(+dv||0)-st)))}><${Ic} n="minus" c="w-4 h-4"/></button>
+          <div class="flex items-center gap-2"><button class="btn tap inline-flex items-center justify-center" data-act="minus" aria-label=${t('a_less',{x:u})} onClick=${sp(()=>setDraft(i,j,Math.max(0,(+dv||0)-st)))}><${Ic} n="minus" c="w-4 h-4"/></button>
           <input inputmode="numeric" pattern="[0-9]*" enterKeyHint="done" data-reps aria-label=${u} class="!w-14 !px-1 text-center shrink-0 min-h-[44px]" value=${dv} onClick=${ev=>ev.stopPropagation()} onKeyDown=${ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.target.blur();confirmSet(i,j)}}} onInput=${ev=>setDraft(i,j,ev.target.value.replace(/\D/g,'').slice(0,3))}/>
-          <button class="btn tap inline-flex items-center justify-center" data-act="plus" onClick=${sp(()=>setDraft(i,j,Math.min(999,(+dv||0)+st)))}><${Ic} n="plus" c="w-4 h-4"/></button>
+          <button class="btn tap inline-flex items-center justify-center" data-act="plus" aria-label=${t('a_more',{x:u})} onClick=${sp(()=>setDraft(i,j,Math.min(999,(+dv||0)+st)))}><${Ic} n="plus" c="w-4 h-4"/></button>
           <button class=${'btn tap flex-1 !px-1 text-[11px] '+(fixed?'btng':'btnp')} data-act="set" onClick=${sp(()=>confirmSet(i,j))}>${fixed?'✓ ':''}${t('confirm')}</button></div></div>`})}
         </div>${e.fin?html`<div class="text-emerald-300 mt-2">${t('done100',{xp:e.xpv,m:msg(e.rm)})}</div>`:S.dayDone?null:html`<div class="flex gap-2 mt-1">${d!=null&&html`<button class="btn text-xs" onClick=${sp(()=>allSets(i,null))}>${t('resetBtn')}</button>`}<button class="btn btng tap flex-1 text-xs" data-act="finish" disabled=${d==null} onClick=${sp(()=>finishEx(i))}>${t('finishEx')}</button></div>`}</div>`}
       ${!e.light&&(e.fin||(d!=null&&(S.dayDone||ss.every(v=>v!=null))))&&html`<div class="px-3 pb-3" data-rpe><div class="text-[10px] text-slate-400 mb-1">${t('rpe_q')}</div><div class="grid grid-cols-3 gap-1">${['easy','ok','max'].map(v=>html`<button key=${v} data-v=${v} aria-pressed=${e.rpe===v} class=${'btn !px-1 text-[11px] '+(e.rpe===v?'btnp':'')} onClick=${()=>setRpe(i,v)}>${t('rpe_'+v)}</button>`)}</div></div>`}</div>`;
@@ -1338,7 +1368,8 @@ function Scanner({S,up,say}){
   const saveEd=()=>{const m={...S.meas[ed.i]},g=k=>parseFloat(String(ed.f[k]).replace(',','.'));
     if(!/^\d{4}-\d{2}-\d{2}$/.test(ed.f.d)||ed.f.d>today()){setEd({...ed,err:t('sc_ed_baddate')});return}
     m.d=ruOf(ed.f.d);
-    for(const k of MF){const v=g(k);if(!(v>0)&&(k==='h'||k==='w')){setEd({...ed,err:t('sc_bad')});return}m[k]=v>0?v:null}
+    const er=measErr(k=>String(ed.f[k]??'')===String(S.meas[ed.i][k]??'')&&S.meas[ed.i][k]>0?String(Math.min(MLIM[k][1],Math.max(MLIM[k][0],S.meas[ed.i][k]))):ed.f[k],S.sex==='f');if(er){setEd({...ed,err:er});return}
+    for(const k of MF){const v=g(k);m[k]=v>0?v:null}
     if(S.sex==='f'){const hp=g('hp');if(hp>0)m.hp=hp;else delete m.hp}
     commit(S.meas.map((x,k)=>k===ed.i?m:x),ed.i===S.meas.length-1,m);say(t('sys')+t('sc_edited'))};
   const delEd=()=>{if(S.meas.length<2)return;commit(S.meas.filter((_,k)=>k!==ed.i),ed.i===S.meas.length-1,null);say(t('sys')+t('sc_deleted'))};
@@ -1352,7 +1383,8 @@ function Scanner({S,up,say}){
   const good={w:-1,t:-1,c:1,b:1,th:1,h:0};
   const save=()=>{
     const m={d:new Date().toLocaleDateString('ru-RU')};
-    for(const k of MF){const v=parseFloat(String(f[k]).replace(',','.'));if(!(v>0)&&(k==='h'||k==='w')){say(t('sys')+t('sc_bad'));return}m[k]=v>0?v:null}
+    const er=measErr(k=>f[k],S.sex==='f');if(er){say(t('sys')+er);return}
+    for(const k of MF){const v=parseFloat(String(f[k]).replace(',','.'));m[k]=v>0?v:null}
     const hp=parseFloat(String(f.hp).replace(',','.'));if(S.sex==='f'&&hp>0)m.hp=hp;
     if(last)setWk([last,m]);up({meas:[...S.meas,m],lastMeasTs:Date.now(),lastMeasDay:S.day});say(t('sys')+t('sc_saved'));
   };
@@ -1446,9 +1478,9 @@ function Inventory({S,setInv,part,mode,onMode}){
           ${inv.dumbbells&&html`<label class='text-xs text-slate-400'>${t('dbW')}<input inputmode='decimal' defaultValue=${inv.dbHandle} onBlur=${e=>setInv({dbHandle:Math.max(0,parseFloat(e.target.value.replace(',','.'))||0)})}/></label>`}</div>
         <div class='text-[11px] text-slate-500 mb-3'>${t('plates_hint')}</div>
         ${PL.map(d=>html`<div key=${d} class='flex items-center gap-2 mb-2'><div class='w-16 text-sm text-cyan-200'>${d} ${t('kg')}</div>
-          <button class='btn' onClick=${()=>setInv({plates:{...inv.plates,[d]:Math.max(0,(+inv.plates[d]||0)-1)}})}><${Ic} n='minus' c='w-4 h-4'/></button>
+          <button class='btn' aria-label=${t('a_less',{x:d+' '+t('kg')})} onClick=${()=>setInv({plates:{...inv.plates,[d]:Math.max(0,(+inv.plates[d]||0)-1)}})}><${Ic} n='minus' c='w-4 h-4'/></button>
           <div class='w-10 text-center'>${+inv.plates[d]||0}</div>
-          <button class='btn' onClick=${()=>setInv({plates:{...inv.plates,[d]:(+inv.plates[d]||0)+1}})}><${Ic} n='plus' c='w-4 h-4'/></button></div>`)}
+          <button class='btn' aria-label=${t('a_more',{x:d+' '+t('kg')})} onClick=${()=>setInv({plates:{...inv.plates,[d]:(+inv.plates[d]||0)+1}})}><${Ic} n='plus' c='w-4 h-4'/></button></div>`)}
         <div class='pn p-3 mt-3 text-xs text-slate-300'>${t('maxBar')}<b class='text-cyan-200'>${inv.maxWeight} ${t('kg')}</b>${t('maxDb')}<b class='text-cyan-200'>${inv.dbMax} ${t('kg')}</b>${t('stepL')}<b class='text-cyan-200'>${inv.step} ${t('kg')}</b></div>
         <div class='text-[11px] text-slate-500 mt-2'>${t('plates_note')}</div></div>`}</div>`}
   </div>`;
@@ -1489,7 +1521,7 @@ function Wizard({base,onDone,lang,up}){
   const setInv=p=>setI(v=>patchInv(v,p));
   const last=inv.barbell||inv.dumbbells?2:1,num=k=>parseFloat(String(f[k]).replace(',','.'));
   const next=()=>{
-    if(st===0&&!(num('h')>0&&num('w')>0)){setErr(true);return}
+    if(st===0){const er=!(num('h')>0&&num('w')>0)?true:measErr(k=>f[k]);if(er){setErr(er);return}}
     setErr(false);
     if(st<last){setSt(st+1);return}
     const m={d:new Date().toLocaleDateString('ru-RU')};MF.forEach(k=>{m[k]=num(k)>0?num(k):null});onDone({m,inv,name:String(f.name||'').trim().slice(0,30),dpw,wsd});
@@ -1502,7 +1534,7 @@ function Wizard({base,onDone,lang,up}){
       <div class='pn pv p-3 mt-4' id='wz-days'><div class='text-xs text-cyan-200 font-bold mb-2'>${t('dpw_title')}</div><div class='grid grid-cols-7 gap-1'>${[1,2,3,4,5,6,7].map(n=>html`<button type='button' key=${n} data-wz-dpw=${n} aria-pressed=${dpw===n} class=${'btn !px-1 text-xs '+(dpw===n?'btnp':'')} onClick=${()=>setDpw(n)}>${n}</button>`)}</div><div class='text-[11px] text-slate-400 mt-2 mb-3'>${t('dpw_wz')}</div><${WeekStartSw} S=${{weekStartDay:wsd}} up=${p=>setWsd(p.weekStartDay)} attr='data-wz-wsd'/></div></div>`}
     ${st===1&&html`<${Inventory} S=${{inv}} setInv=${setInv} part='eq'/>`}
     ${st===2&&html`<${Inventory} S=${{inv}} setInv=${setInv} part='plates'/>`}
-    ${err&&html`<div class='text-xs text-rose-300 mt-3'>${t('wz_fill')}</div>`}
+    ${err&&html`<div class='text-xs text-rose-300 mt-3' data-wz-err>${err===true?t('wz_fill'):err}</div>`}
     <div class='flex gap-3 mt-5'>${st>0&&html`<button class='btn flex-1' onClick=${()=>setSt(st-1)}>${t('back')}</button>`}<button class='btn btnp flex-1 py-3' data-act="wz-next" disabled=${st===0&&!(num('h')>0&&num('w')>0)} onClick=${next}>${t(st<last?'next':'wz_finish')}</button></div></div>`;
 }
 // RPG progress window of the 4-stage assessment (it can be hidden, the run goes on)
@@ -1631,7 +1663,7 @@ function App(){
   const save=(s,force)=>{try{const js=JSON.stringify(s),cur=revOf();
       if(localStorage.getItem(KEY)===js){rev.current=Math.max(rev.current,cur);return}
       if(!force&&cur>rev.current){stR.current=true;setStale(true);return}
-      localStorage.setItem(KEY,js);const n=Date.now()<adopt.current?cur:cur+1;if(n!==cur)localStorage.setItem(REV,String(n));rev.current=n}
+      try{localStorage.setItem(KEY,js)}catch(e){localStorage.removeItem(GOOD);localStorage.setItem(KEY,js)}const n=Date.now()<adopt.current?cur:cur+1;if(n!==cur)localStorage.setItem(REV,String(n));rev.current=n}
     catch(e){if(Date.now()-saveWarn.current>30000){saveWarn.current=Date.now();say(t('sys')+t('save_fail'))}}};
   useEffect(()=>{if(!stR.current)save(S)},[S]);
   useEffect(()=>{prunePre();const h=e=>{if(e.key!==KEY&&e.key!==REV)return;
@@ -1649,7 +1681,8 @@ function App(){
     document.addEventListener('focusin',f);return()=>{clearTimeout(h);document.removeEventListener('focusin',f)}},[]);
   useEffect(()=>{document.documentElement.lang=LANG;document.title=t('appTitle');setToast('');
     const meta=(n,v)=>{const el=document.querySelector('meta[name="'+n+'"]');if(el)el.setAttribute('content',v)};meta('apple-mobile-web-app-title',t('appShort'));meta('claude:search',t('appDesc'))},[S.lang]);
-  const say=m=>{setToast(m);clearTimeout(tm.current);tm.current=setTimeout(()=>setToast(''),4200)};
+  const say=(m,ms)=>{setToast(m);clearTimeout(tm.current);tm.current=setTimeout(()=>setToast(''),ms||4200)};
+  useEffect(()=>{if(LOADNOTE){const k=LOADNOTE;LOADNOTE=null;say(t('sys')+t(k),12000)}},[]);
   const up=p=>setS(s=>({...s,...(typeof p==='function'?p(s):p)}));
   useEffect(()=>{if(!S.homeInventory||!S.gymInventory||!S.inventoryMode)setS(s=>withProf(s))},[S.homeInventory,S.gymInventory,S.inventoryMode]);
   const setInv=p=>{const s0=withProf(S),inv=patchInv(S.inv,p),pk=s0.inventoryMode==='gym'?'gymInventory':'homeInventory',fresh=!S.quest.ex.some(e=>e.done!=null);
@@ -1688,7 +1721,7 @@ function App(){
     say(t('sys')+t('exported'))};
   const importData=f=>{if(!f)return;if(!confirm(t('importAsk')))return;
     const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result),d=j&&j.data&&typeof j.data==='object'?j.data:j;
-      if(!d||typeof d!=='object'||!d.quest||!Array.isArray(d.quest.ex)||!TYPES.includes(d.quest.type)||!(d.level>0))throw new Error(t('badFile'));
+      if(!okImport(d))throw new Error(t('badFile'));try{hydrate(JSON.parse(JSON.stringify(d)),'')}catch(e){throw new Error(t('badFile'))}
       // a file without a key keeps the key saved on this device
       if(!(typeof d.apiKey==='string'&&d.apiKey.trim())){d.apiKey=S.apiKey;d.apiKeyVerified=S.apiKeyVerified}
       localStorage.setItem(KEY,JSON.stringify(d));const n=load();setS(n);setTab(0);LANG=n.lang;say(t('sys')+t('imported'))}
@@ -1766,16 +1799,17 @@ function App(){
     up({mode:m,type,quest:build(S,type),aiPending:false});say(t('sys')+t('modeSet',{t:t('tn_'+type)}));
     const nx={...S,mode:m,type};if(canAI(nx))runAI(nx,false);
   };
-  const reset=()=>{setS(demo(S.lang));setTab(0);say(t('sys')+t('demoDone'))};
-  const resetAll=()=>{setS(init(S.lang));setTab(0)};
+  const reset=()=>{dropCopies();setS(demo(S.lang));setTab(0);say(t('sys')+t('demoDone'))};
+  const resetAll=()=>{dropCopies();setS(init(S.lang));setTab(0)};
   const finishInit=({m,inv,name,dpw,wsd})=>{const n={...S,name,daysPerWeek:dpwOf(dpw),weekStartDay:wsdOf(wsd),inited:true,inv,homeInventory:null,gymInventory:null,inventoryMode:null,meas:[m],lastMeasTs:Date.now(),lastMeasDay:1,qi:nextQuote()};n.quest=build(n,n.type);setS(n);if(canAI(n))runAI(n,false)};
-  if(!S.inited)return html`<${React.Fragment}><${Pirate}/>${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}<${Wizard} base=${S.inv} onDone=${finishInit} lang=${S.lang} up=${up}/>${syncBar}<//>`;
+  const toastEl=toast&&html`<div class="toast fixed left-0 right-0 z-[65] px-4 pointer-events-none" style=${{top:'calc(env(safe-area-inset-top,0px) + var(--rbar,0px) + '+(boot?92:8)+'px)'}}><div class="pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-violet-100">${toast}</div></div>`;
+  if(!S.inited)return html`<${React.Fragment}><${Pirate}/>${toastEl}${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}<${Wizard} base=${S.inv} onDone=${finishInit} lang=${S.lang} up=${up}/>${syncBar}<//>`;
   const T=[['tab_quest','target'],['tab_scan','scan'],['tab_inv','pack'],['tab_set','cpu'],['tab_stats','chart'],['tab_prof','user']];
   return html`<${React.Fragment}><${Pirate}/><div class="max-w-md mx-auto px-4 pb-28" style=${{paddingTop:'calc(1rem + max(0px, var(--rbar,0px) - env(safe-area-inset-top,0px)))'}}>
     ${upd.st==='updating'&&html`<${Installing} pct=${upd.pct}/>`}
     ${wm&&html`<${WeeklyModal} m=${wm} onClose=${closeWeekly} onRetry=${()=>runWeekly(false)} onLocal=${()=>runWeekly(true)}/>`}
     ${ai&&html`<${AIProgress} ai=${ai} onCancel=${cancelAI} onRetry=${genAI} onLocal=${localAI} onClose=${()=>setAi(null)}/>`}
-    ${toast&&html`<div class="toast fixed left-0 right-0 z-[65] px-4" style=${{top:'calc(env(safe-area-inset-top,0px) + var(--rbar,0px) + '+(boot?92:8)+'px)'}}><div class="pn pv !bg-slate-950/95 backdrop-blur-md max-w-md mx-auto p-3 text-xs text-violet-100">${toast}</div></div>`}
+    ${toastEl}
     ${boot&&html`<${Boot} lc=${bootLc} onClose=${()=>setBoot(false)}/>`}
     ${syncBar}
     ${(tab===0||restOn)&&html`<div style=${{display:tab===0?'':'none'}} data-quest-tab><${Quest} S=${S} up=${up} say=${say} setMode=${setMode} nextDay=${nextDay} goScan=${()=>setTab(1)} onWeekly=${()=>runWeekly(false)} onRest=${setRestOn} shown=${tab===0} goProfile=${()=>setTab(5)}/></div>`}
@@ -1805,6 +1839,15 @@ function syncOverlayScrollLock(){
     document.addEventListener('touchstart',ovStart,{passive:true});document.addEventListener('touchmove',ovGesture,{passive:false});document.addEventListener('wheel',ovGesture,{passive:false})}
   else if(n===0&&OVL.on){OVL.on=false;document.removeEventListener('touchstart',ovStart);document.removeEventListener('touchmove',ovGesture);document.removeEventListener('wheel',ovGesture);
     b.style.cssText=OVL.css[0];h.style.cssText=OVL.css[1];h.style.scrollBehavior='auto';window.scrollTo(0,OVL.y);document.body.scrollTop=OVL.y;h.style.scrollBehavior=OVL.css[1].includes('scroll-behavior')?'':''}}
+// Escape and the system Back press the close button of the top overlay. One history entry is kept as a guard while overlays are used;
+// it is reused, never popped by code, so quick close/open sequences cannot leave the page
+const OVX='[data-act="meas-del-no"],[data-act="meas-ed-cancel"],[data-act$="-close"],[data-act="ai-cancel"],[data-act="pf-hide"],[data-act="rankup-ok"],[data-act="rest-min"]';
+const topOv=()=>[...document.querySelectorAll('.ov')].reduce((a,o)=>!a||(+getComputedStyle(o).zIndex||0)>=(+getComputedStyle(a).zIndex||0)?o:a,null);
+const closeTopOv=()=>{const o=topOv(),b=o&&o.querySelector(OVX);if(b)b.click();return !!b};
+const ovGuard=()=>{try{if(topOv()&&!(history.state&&history.state.ov))history.pushState({ov:1},'')}catch(e){}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&closeTopOv())e.preventDefault()});
+addEventListener('popstate',()=>{if(closeTopOv())setTimeout(ovGuard,60)});
+new MutationObserver(ovGuard).observe(document.body,{childList:true,subtree:true});
 new MutationObserver(syncOverlayScrollLock).observe(document.body,{childList:true,subtree:true}); // the rest card is portalled to body
 ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
