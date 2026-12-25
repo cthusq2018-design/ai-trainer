@@ -75,7 +75,7 @@ const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
 // two tabs: every real write bumps REV; a tab that sees a newer REV from elsewhere stops saving until the player chooses
 const REV=KEY+'-rev',PRE=KEY+'-pre-i18n',PRE_SEEN=PRE+'-seen',PRE_DAYS=30,ADOPT_MS=1500;
-const APP_VERSION="1.10.0",LUC='lastUpdateCheck';
+const APP_VERSION="1.10.1",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={
@@ -462,8 +462,17 @@ const musOf=e=>{const x=D().ex[e.n],am=[LANG==='ru'?e.mus:e.musEn,e.mus,e.musEn]
 const Mus=({e})=>{const m=musOf(e);return html`<div class="text-slate-300 space-y-1"><div><b class="text-cyan-200">${t('primary')}</b> ${m.a}</div><div><b class="text-cyan-200">${t('secondary')}</b> ${m.b}</div></div>`};
 // barbell lifts get a rack-aware text (rkIns with a rack, nrIns from the floor); AI text that mentions a rack is dropped without one
 const isBarEx=e=>(e.e||libOf(e.n)?.e)==='barbell';
+// technique family guard: a standing lift never shows a lying / floor-press text, a lying press never a standing overhead one,
+// the floor press never a bench setup (local AI text, Gemini technique and old techCache entries all go through techBad)
+const T_STAND=['overhead_press','kb_press','band_ohp','squat','front_squat','smith_squat','deadlift','bb_rdl','rack_pull','barbell_row','db_rdl','db_bent_row','goblet_squat','db_goblet_squat','kb_swing','db_lunge','kb_row'],
+  T_LIE=['bench_press','floor_press','incline_bench_press','db_bench_press','db_floor_press','incline_db_press','smith_bench_press'],T_FLOOR=['floor_press','db_floor_press'];
+const TRE=k=>new RegExp(I18N.ru[k]+'|'+I18N.en[k],'i'),T_LIE_RE=TRE('techLieRe'),T_OVER_RE=TRE('techOverRe'),T_BENCH_RE=TRE('techBenchRe');
+const tFam=e=>{const n=String(e.n);if(T_STAND.includes(n))return 'standing';if(T_LIE.includes(n))return 'lying';if(I18N.en.ex[n])return '';
+  const s=[e.name,e.nameEn,n].filter(Boolean).join(' ');return T_LIE_RE.test(s)||/bench|floor press/i.test(s)?'lying':T_OVER_RE.test(s)?'standing':''};
+const techBad=(e,txt)=>{const f=tFam(e),s=String(txt||'');return f==='standing'?T_LIE_RE.test(s):f==='lying'?T_OVER_RE.test(s)||(T_FLOOR.includes(String(e.n))&&T_BENCH_RE.test(s)):false};
+const techTxt=d=>d?[d.grip,d.setup,...(d.steps||[]),...(d.mistakes||[])].join(' '):'';
 const insOf=e=>{const d=D(),x=d.ex[e.n],bar=isBarEx(e),alt=bar?(RK?d.rkIns:d.nrIns)[e.n]:null,fl=Object.values(FLN).includes(e.n),
-    ai=[LANG==='ru'?e.ins:e.insEn,e.ins,e.insEn].find(a=>a&&a.filter(Boolean).length&&!foreign(a.join(' '))&&!(bar&&!RK&&RACK_RE.test(a.join(' ')))),own=!!ai&&!alt;
+    ai=[LANG==='ru'?e.ins:e.insEn,e.ins,e.insEn].find(a=>a&&a.filter(Boolean).length&&!foreign(a.join(' '))&&!(bar&&!RK&&RACK_RE.test(a.join(' ')))&&!techBad(e,a.join(' '))),own=!!ai&&!alt;
   const a=(alt||(fl?d.fli:own?ai:x?x.i:d.gen[e.m]||d.gen.core));const list=(Array.isArray(a)?a:a.split('|')).filter(Boolean);
   const full=list.length>=4&&!alt?list:list.concat(t('breathLabel')+(fl?d.brFloor:x?x.b:d.brg[e.m]||d.brg.core)),g=gripKey(e.n);
   return g&&!(own&&!fl&&new RegExp(d.gripRe,'i').test(full.join(' ')))?[t('gripLabel')+t('grip_'+g),...full]:full};
@@ -774,7 +783,7 @@ async function gemini(key,ctx,signal,onStatus){
 
 // detailed technique of one exercise: a separate small request, 20 s per model
 const TECH_TIMEOUT=20000;
-async function askTech(key,ctx,lang,signal){
+async function askTech(key,ctx,lang,signal,bad){
   const S_={type:'STRING'},list=(a,b)=>({type:'ARRAY',items:S_,minItems:a,maxItems:b});
   const schema={type:'OBJECT',properties:{grip:S_,setup:S_,steps:list(3,4),mistakes:list(2,2)},required:['grip','setup','steps','mistakes']};
   const str=v=>typeof v==='string'?v.trim():'',arr=(v,n)=>(Array.isArray(v)?v:[]).map(str).filter(Boolean).slice(0,n);
@@ -784,8 +793,10 @@ async function askTech(key,ctx,lang,signal){
       if(!d.grip||!d.setup||!d.steps.length||!d.mistakes.length||CYR.test(all)!==(lang==='ru'))throw 0;
       // no rack: a breakdown that still talks about racks is rejected (the next model is tried), never shown
       if(ctx.uses_barbell&&ctx.barbellRack===false&&RACK_RE.test(all))throw 0;
+      // a breakdown of another exercise (floor press for the standing press and vice versa) is rejected the same way
+      if(bad&&bad(all))throw {other:1};
       return d}
-    catch(e){console.error('[Gemini] bad technique response:',raw);throw Object.assign(new Error(t('err_nojson')),{parse:true})}};
+    catch(e){if(e&&e.other)console.warn('[Gemini] technique of another exercise rejected:',ctx.id);else console.error('[Gemini] bad technique response:',raw);throw Object.assign(new Error(t('err_nojson')),{parse:true})}};
   const r=await gemChain(key,{models:gModels(),prompt:I18N[lang].techPrompt+JSON.stringify(ctx),schema,maxTokens:1024,signal,ms:TECH_TIMEOUT,parse});
   if(r.v)return r.v;throw Object.assign(r.last||new Error(t('err_noans')),{busy:!!r.busy});
 }
@@ -926,7 +937,7 @@ function WeeklyModal({m,onClose,onRetry,onLocal}){
 }
 
 function TechModal({m,onClose,onRetry,onBase}){
-  return html`<div id="tech-modal" role="dialog" aria-modal="true" class="ov z-[75]" style=${{opacity:m.closing?0:1,transition:'opacity .25s'}}><div class="pn pv mc max-w-sm text-center">
+  return html`<div id="tech-modal" role="dialog" aria-modal="true" class="ov z-[76]" style=${{opacity:m.closing?0:1,transition:'opacity .25s'}}><div class="pn pv mc max-w-sm text-center">
     <div class="mh"><div class="font-bold text-violet-200 tracking-wide text-sm">${t('sys')}${t('tech_title')}</div>
     <div class="text-cyan-100 font-bold mt-2">${qName(m.e)}</div></div>
     <div class="mb">${m.err?html`<div class="text-rose-300 text-xs break-words" data-tech-err>${m.err}</div>`
@@ -935,6 +946,14 @@ function TechModal({m,onClose,onRetry,onBase}){
       ${I18N.en.ex[m.e.n]&&html`<button class="btn w-full text-xs mt-2" data-act="tech-base" onClick=${onBase}>${t('tech_base')}</button>`}`
     :html`<button class="btn w-full text-xs" data-act="tech-close" onClick=${onClose}>${t('close')}</button>`}</div>
   </div></div>`;
+}
+// technique opened from the rank exam: a layer above the exam (the loader / error TechModal sits one layer higher),
+// closing it returns to the untouched exam; the AI breakdown replaces the library text once loaded
+function TechSheet({e,d,canAI,onAI,onClose}){
+  return html`<div id="tech-sheet" role="dialog" aria-modal="true" class="ov z-[75]"><div class="pn pv mc max-w-sm">
+    <div class="mh"><div class="font-bold text-violet-200 tracking-wide text-sm">${t('sys')}${t('ex_form')}</div><div class="text-cyan-100 font-bold mt-1 break-words" data-tech-title=${e.n}>${qName(e)}</div></div>
+    <div class="mb text-xs">${d?html`<${TechView} d=${d} onRefresh=${onAI}/>`:html`<ol class="text-slate-300 list-decimal pl-4 space-y-1" data-tech-local>${insOf(e).map((s,k)=>html`<li key=${k}>${s}</li>`)}</ol>`}</div>
+    <div class="mf flex gap-2">${canAI&&!d&&html`<button class="btn btnp flex-1 text-xs" data-act="tech-ai" onClick=${onAI}>📖 ${t('tech_ai')}</button>`}<button class="btn flex-1 text-xs" data-act="tech-sheet-close" onClick=${onClose}>${t('close')}</button></div></div></div>`;
 }
 function TechView({d,onRefresh}){
   const head=(k,x)=>html`<div class="text-cyan-300 font-bold mt-2 mb-0.5">${t(k)}${x}</div>`;
@@ -988,7 +1007,7 @@ function Daily({S,up,say}){
 }
 const EXAM_PAUSE=7*24*60*60*1000;
 const ddmm=ts=>new Date(ts).toLocaleDateString(locale(),{day:'2-digit',month:'2-digit'});
-function Exam({S,up,say}){
+function Exam({S,up,say,onForm}){
   const x=S.exam,later=S.examPostponedUntil>Date.now(),[,tick]=useState(0);
   // the reminder comes back by itself once the week is over
   useEffect(()=>{if(!later)return;const iv=setInterval(()=>tick(n=>n+1),30000);return()=>clearInterval(iv)},[later]);
@@ -1010,11 +1029,14 @@ function Exam({S,up,say}){
       if(text)setTimeout(()=>up(p=>p.rankUp&&p.rankUp.key===key?{rankUp:{...p.rankUp,ai:{lang,text}}}:{}),0)}
   };
   const warm=n=>LIB.find(l=>l.n===n);
+  // the exact exercise object for the technique sheet (same id, equipment and muscle the quest uses)
+  const exE=n=>{const l=libOf(n)||{};return {id:'exam-'+n,n,e:n===x.main?x.e:l.e||'bodyweight',m:l.m||''}};
+  const form=n=>html`<button type='button' class='btn tap !px-2 !py-1 text-[11px] shrink-0 whitespace-nowrap' data-act='ex-form' data-form=${n} aria-label=${t('ex_form_aria',{x:exName(n)})} onClick=${()=>onForm&&onForm(exE(n))}>📖 ${t('ex_form')}</button>`;
   return html`<div class='pn pv p-3 mb-4 text-xs' id='exam'><div class='font-bold text-violet-200 text-sm mb-2'>${t('ex_title',{r:RANKS[x.target]})}</div>
     <div class='text-[10px] text-cyan-300 font-bold tracking-widest mb-1'>${t('ex_s1')}</div>
-    ${x.warm.map(n=>html`<button type='button' key=${n} data-warm=${n} class='w-full text-left flex gap-3 items-center mb-2' onClick=${()=>set({ok:{...x.ok,[n]:!x.ok[n]}})}><span class=${'w-5 h-5 shrink-0 rounded border flex items-center justify-center '+(x.ok[n]?'border-emerald-400 bg-emerald-500/30 text-emerald-200':'border-slate-500 text-transparent')}>✓</span><span>${exName(warm(n).n)} · 2 × 10 · ${t('bw')}</span></button>`)}
+    ${x.warm.map(n=>html`<div key=${n} class='flex items-center gap-2 mb-2'><button type='button' data-warm=${n} class='flex-1 min-w-0 text-left flex gap-3 items-center' onClick=${()=>set({ok:{...x.ok,[n]:!x.ok[n]}})}><span class=${'w-5 h-5 shrink-0 rounded border flex items-center justify-center '+(x.ok[n]?'border-emerald-400 bg-emerald-500/30 text-emerald-200':'border-slate-500 text-transparent')}>✓</span><span class='min-w-0 break-words'>${exName(warm(n).n)} · 2 × 10 · ${t('bw')}</span></button>${form(n)}</div>`)}
     <div class='text-[10px] text-cyan-300 font-bold tracking-widest mt-2 mb-1'>${t('ex_s2')}</div>
-    <div class='font-bold text-cyan-100 text-sm'>${exName(x.main)}${x.w>0?' · '+fmt(x.w)+' '+t('kg'):''}</div>
+    <div class='flex items-center gap-2'><div class='font-bold text-cyan-100 text-sm min-w-0 flex-1 break-words' data-exam-main=${x.main}>${exName(x.main)}${x.w>0?' · '+fmt(x.w)+' '+t('kg'):''}</div>${form(x.main)}</div>
     <div class='text-slate-400 my-1'>${t('ex_hint')} ${t(weighted?'ex_need_w':'ex_need_bw',{n:need})}</div>
     <div class='grid grid-cols-2 gap-2 mb-2'><label class='text-slate-400'>${t('ex_reps')}<input inputmode='numeric' name='reps' value=${x.reps} onInput=${e=>set({reps:e.target.value})}/></label>${weighted&&html`<label class='text-slate-400'>${t('ex_weight')}<input inputmode='decimal' name='weight' value=${x.weight} onInput=${e=>set({weight:e.target.value})}/></label>`}</div>
     <div class='flex gap-2'><button class='btn flex-1' onClick=${()=>up({exam:null})}>${t('ex_cancel')}</button><button class='btn btnp flex-1' data-act='exam-done' onClick=${submit}>${t('ex_done')}</button></div>${postBtn}</div>`;
@@ -1093,18 +1115,23 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown,goProfile}
   const [tui,setTui]=useState({}),[tm,setTm]=useState(null),tac=useRef(null);useEffect(()=>()=>tac.current?.abort(),[]);
   // barbell lifts are cached per rack state (id|rack / id|floor), so a rack breakdown never shows up without a rack and vice versa
   const rkKey=e=>isBarEx(e)?(hasRack(S.inv)?'rack':'floor'):'',tKey=e=>rkKey(e)?e.n+'|'+rkKey(e):e.n;
-  const techOf=e=>{const d=e.detailedTech?.[LANG];return d&&d.n===e.n&&(d.rk||'')===rkKey(e)?d:S.techCache?.[tKey(e)]?.[LANG]};
+  // a saved breakdown is used only if it belongs to this exact id, rack mode and language and passes the family check
+  const techOk=(e,d)=>!!d&&d.n===e.n&&(d.rk||'')===rkKey(e)&&!techBad(e,techTxt(d));
+  const techOf=e=>{const d=e.detailedTech?.[LANG],c=S.techCache?.[tKey(e)]?.[LANG];return techOk(e,d)?d:techOk(e,c)?c:null};
   const showTech=(n,v)=>setTui(u=>({...u,[n]:{...u[n],...v}}));
+  // the technique sheet (exam): one exact exercise object drives its title, the cache key, the request and the local text
+  const [tsh,setTsh]=useState(null);useEffect(()=>{if(!S.exam)setTsh(null)},[!S.exam]);
   const closeTech=()=>{tac.current?.abort();tac.current=null;setTm(null)};
-  const loadTech=async e=>{tac.current?.abort();const ac=new AbortController(),lang=LANG;tac.current=ac;
-    const fail=err=>{if(tac.current===ac)setTm({e,err})};
+  const techCtx=e=>({id:e.n,name_ru:I18N.ru.ex[e.n]?.n||e.name||e.n,name_en:I18N.en.ex[e.n]?.n||e.nameEn||e.name||e.n,equipment:eqName(e.e),muscle:e.m,position:tFam(e)||undefined,hold_for_time:!!isTimedExercise(e),barbellRack:hasRack(S.inv),uses_barbell:isBarEx(e),athlete:athleteOf(S)});
+  const loadTech=async(e,sheet)=>{tac.current?.abort();const ac=new AbortController(),lang=LANG;tac.current=ac;
+    const fail=err=>{if(tac.current===ac)setTm({e,err,sheet})};
     if(!S.apiKey)return fail(t('tech_nokey'));
     if(navigator.onLine===false)return fail(t('tech_offline'));
-    setTm({e});
-    try{const rk=rkKey(e),key=tKey(e),d={...await askTech(S.apiKey,{name_ru:I18N.ru.ex[e.n]?.n||e.name||e.n,name_en:I18N.en.ex[e.n]?.n||e.nameEn||e.name||e.n,equipment:eqName(e.e),muscle:e.m,hold_for_time:!!isTimedExercise(e),barbellRack:hasRack(S.inv),uses_barbell:isBarEx(e),athlete:athleteOf(S)},lang,ac.signal),n:e.n,...(rk?{rk}:{})};
+    setTm({e,sheet});
+    try{const rk=rkKey(e),key=tKey(e),d={...await askTech(S.apiKey,techCtx(e),lang,ac.signal,txt=>techBad(e,txt)),n:e.n,...(rk?{rk}:{})};
       if(tac.current!==ac)return;
-      up(s=>({techCache:capTech({...s.techCache,[key]:{...s.techCache?.[key],[lang]:{...d,ts:Date.now()}}}),quest:{...s.quest,ex:s.quest.ex.map(x=>x.n===e.n?{...x,detailedTech:{...x.detailedTech,[lang]:d}}:x)}}));
-      showTech(e.n,{open:true,base:false});setTm({e,closing:true});setTimeout(()=>{if(tac.current===ac)setTm(null)},250)}
+      up(s=>({techCache:capTech({...s.techCache,[key]:{...s.techCache?.[key],[lang]:{...d,ts:Date.now()}}}),quest:{...s.quest,ex:s.quest.ex.map(x=>x.n===e.n&&(sheet||x.id===e.id)?{...x,detailedTech:{...x.detailedTech,[lang]:d}}:x)}}));
+      if(!sheet)showTech(e.n,{open:true,base:false});setTm({e,sheet,closing:true});setTimeout(()=>{if(tac.current===ac)setTm(null)},250)}
     catch(er){fail(er.busy?t('tech_busy'):er.timeout?t('ai_timeout'):er instanceof TypeError?t('tech_offline'):t('tech_err',{e:er.message}))}};
   const SP=S,QQ=q,wkey=q.type==='recovery'?'warmup':q.type==='strength'?SPL[(((q.si??S.splitIdx)%3)+3)%3][0]:null,wuL=wkey?D().wu[wkey].concat(cardioWU(S.inv,S.injuries)).map(([a,b],i)=>[a,b,i]).filter(x=>!(WU_AVOID[wkey][x[2]]||[]).some(k=>S.injuries.includes(k))):null,wc=S.wu&&S.wu.d===S.day?S.wu.c:{},wn=wuL?wuL.filter(x=>wc[x[2]]).length:0;
   const lastNames=()=>S.lastMuscles.map(mName).join(', ');
@@ -1241,7 +1268,8 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown,goProfile}
     <button type="button" class="btn btnp tap text-xs !px-3 shrink-0 whitespace-nowrap" data-act="bar-confirm" onClick=${()=>confirmSet(cur.i,cur.j)}>✓ ${t('bar_confirm',{n:cur.j+1})}</button></div></div>`,document.body);
   return html`<div>
     ${shown!==false&&cbar}
-    ${tm&&html`<${TechModal} m=${tm} onClose=${closeTech} onRetry=${()=>loadTech(tm.e)} onBase=${()=>{showTech(tm.e.n,{open:true,base:true});closeTech()}}/>`}
+    ${tsh&&html`<${TechSheet} e=${tsh} d=${techOf(tsh)} canAI=${!!S.apiKey} onAI=${()=>loadTech(tsh,true)} onClose=${()=>{closeTech();setTsh(null)}}/>`}
+    ${tm&&html`<${TechModal} m=${tm} onClose=${closeTech} onRetry=${()=>loadTech(tm.e,tm.sheet)} onBase=${()=>{if(!tm.sheet)showTech(tm.e.n,{open:true,base:true});closeTech()}}/>`}
     ${rest&&html`<${RestBeep} end=${rest.end} sound=${S.sound} onLate=${onLate}/>`}
     ${barOn&&ReactDOM.createPortal(html`<${RestBar} rest=${rest} label=${rest.inter?t('rb_next',{x:qName(rest.nx)}):rest.set?t('rb_set',{n:rest.set.n,of:rest.set.of}):t('rb_rest')} onOpen=${()=>minRest(false)} onPlus=${add30} onSkip=${closeRest}/>`,document.body)}
     ${rest&&!rest.min&&ReactDOM.createPortal(html`<div id="rest" class="ov z-50"><div class="pn pv mc max-w-md">
@@ -1267,7 +1295,7 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown,goProfile}
       <div class="grid grid-cols-3 gap-2 mt-4 text-center">
         ${STN.map(k=>html`<div key=${k} class="pn p-2"><div class="text-[10px] text-slate-400">${t('st_'+k)}</div><div class="text-xl font-bold text-cyan-200">${Math.floor(S.stats[k])}</div></div>`)}
       </div></div>
-    <${Exam} S=${S} up=${up} say=${say}/><${RankUp} S=${S} up=${up}/>
+    <${Exam} S=${S} up=${up} say=${say} onForm=${setTsh}/><${RankUp} S=${S} up=${up}/>
     <${Daily} S=${S} up=${up} say=${say}/>
     <${TrainCal} S=${S} up=${up} onWeekly=${onWeekly} compact=${true}/>
     ${weekDue&&html`<div class='pn pv mb-4 p-3 text-xs' id='weekly-banner'><div class='text-violet-100 mb-2' data-weekly-due>${t('sys')}${t('wa_due')}</div><div class='grid grid-cols-2 gap-2'><button class='btn btnp' data-act='weekly-go' onClick=${onWeekly}>${t('wa_go')}</button><button class='btn' data-act='weekly-later' onClick=${()=>up({weeklyLaterUntil:Date.now()+DAY_MS})}>${t('wa_later')}</button></div></div>`}
