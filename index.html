@@ -80,7 +80,7 @@ const html=htm.bind(React.createElement);
 const KEY='system-trainer-v2';
 // two tabs: every real write bumps REV; a tab that sees a newer REV from elsewhere stops saving until the player chooses
 const REV=KEY+'-rev',PRE=KEY+'-pre-i18n',PRE_SEEN=PRE+'-seen',PRE_DAYS=30,ADOPT_MS=1500;
-const APP_VERSION="1.10.1",LUC='lastUpdateCheck';
+const APP_VERSION="1.10.2",LUC='lastUpdateCheck';
 const LICENSED=['localhost','127.0.0.1'].includes(location.hostname)||/\.(github\.io|pages\.dev)$/.test(location.hostname);
 if(/[?&]v=/.test(location.search))try{history.replaceState(null,'',location.pathname)}catch(e){}
 const IC={

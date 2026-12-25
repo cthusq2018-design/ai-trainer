@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Oleksii Popov. All Rights Reserved. Unauthorized copying, modification, or distribution is strictly prohibited.
-const CACHE = 'system-trainer-shell-v32';
+const CACHE = 'system-trainer-shell-v33';
 // Локальные пути относительные (./): сайт живёт в подпапке GitHub Pages (https://<user>.github.io/ai-trainer/)
 // CDN-скрипты (React, ReactDOM, htm) тоже в предкэше. Стили — готовый ./app.css (Tailwind больше не грузится с CDN),
 // тексты — ./i18n.ru.js и ./i18n.en.js: оба словаря в предкэше, чтобы смена языка RU ↔ EN работала офлайн.
