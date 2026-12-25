@@ -27,10 +27,13 @@ body{margin:0;background:#04060f;background-image:radial-gradient(circle at 20% 
 .ok{border-color:rgba(52,211,153,.7);box-shadow:0 0 14px rgba(52,211,153,.3)}
 .btn{border:1px solid rgba(56,189,248,.6);background:rgba(14,116,144,.2);border-radius:8px;padding:.45rem .8rem;color:#a5f3fc;font-weight:700;transition:.15s}
 .btn:active{transform:scale(.96);background:rgba(14,116,144,.5)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.ok .btn:disabled{opacity:.7}
 .btnp{border-color:rgba(167,139,250,.8);background:rgba(109,40,217,.3);color:#ddd6fe}
 .btng{border-color:rgba(52,211,153,.8);background:rgba(5,150,105,.25);color:#a7f3d0}
 .glow{text-shadow:0 0 8px rgba(56,189,248,.8)}
-input{background:rgba(2,6,23,.8);border:1px solid rgba(100,116,139,.6);border-radius:8px;padding:.5rem .6rem;color:#e0f2fe;width:100%;font:inherit}
+/* html input: beats the app.css reset (padding:0, color:inherit), which loads later */
+html input{background:rgba(2,6,23,.8);border:1px solid rgba(100,116,139,.6);border-radius:8px;padding:.5rem .7rem;min-height:44px;color:#e0f2fe;width:100%;font:inherit}
 /* below 16px iOS Safari zooms the page on focus; app.css loads later and resets the size, hence !important */
 input,select,textarea{font-size:16px!important}
 input:focus{outline:none;border-color:#22d3ee;box-shadow:0 0 8px rgba(34,211,238,.5)}
@@ -345,7 +348,7 @@ function platesFor(e,inv){
   const P=[...PL].reverse(),av=P.map(d=>Math.floor((+(inv.plates||{})[d]||0)/sd));
   const go=(i,r)=>{if(Math.abs(r)<1e-6)return[];if(i>=P.length)return null;for(let k=Math.min(av[i],Math.floor(r/P[i]+1e-6));k>=0;k--){const x=go(i+1,+(r-k*P[i]).toFixed(2));if(x)return k?[[P[i],k],...x]:x}return null};
   const o=go(0,side);
-  return t(bb?(e.e==='smith'?'pl_smith':'pl_side'):'pl_db')+(o?o.map(([d,k])=>t('pl_item',{d,k})).join(', '):'—');
+  return t(bb?(e.e==='smith'?'pl_smith':'pl_side'):'pl_db')+(o?o.map(([d,k])=>t('pl_item',{d,k}).replace(/ /g,'\u00a0')).join(', '):'—');
 }
 const bmiCat=b=>t(b<18.5?'b_under':b<25?'b_norm':b<30?'b_over':'b_obese');
 function anthro(v,who=WHO){
@@ -368,16 +371,18 @@ function anthro(v,who=WHO){
     if(bmi>=25&&bf<=20+sh&&wr<0.5){st=t('an_heavy');vd=t('an_heavyD',{lbm:lbm.toFixed(1)})}
     else if(bmi>=25&&(bf>24+sh||wr>=0.5)){st=t('an_load');vd=t('an_loadD',{fat:fat.toFixed(1),tw:Math.round(lbm/(1-0.155-sh/100))})}
     else if(bmi>=18.5&&bmi<25&&bf>22+sh){st=t('an_skinny');vd=t('an_skinnyD')}
-    else{st=t('an_ok');vd=t('an_okD',{bmi:bmi.toFixed(1),bf:bf.toFixed(1),wr:F(wr)?wr.toFixed(2):'—'})}
+    else{st=t('an_ok');vd=t('an_okD',{bmi:bmi.toFixed(1),bf:bf.toFixed(1),wr:F(wr)?wr.toFixed(2):'—'}).replace(/, [^,]*—\./,'.')}
   }else if(F(bmi))vd=t('an_partial');
   if(est&&F(bf))vd+=' '+t('an_est');
   return {bmi,bf,est,fat,lbm,wr,bs,rk,st,vd,ctx:{bmi:F(bmi)?+bmi.toFixed(1):null,body_fat_percent:F(bf)?+bf.toFixed(1):null,lbm_kg:F(lbm)?+lbm.toFixed(1):null,whtr:F(wr)?+wr.toFixed(2):null,status:st,verdict:vd}};
 }
-const Anthro=({v})=>{const a=anthro(v),F=Number.isFinite,f=(x,d)=>F(x)?x.toFixed(d):'—';
+// no numbers until height and weight are real: a plain hint, or what exactly is out of range
+const Anthro=({v})=>{const a=anthro(v),F=Number.isFinite,f=(x,d)=>F(x)?x.toFixed(d):'—',no=v&&String(v.h??'').trim()&&String(v.w??'').trim()?measErr(k=>v[k]):t('an_empty');
+  if(no)return html`<div class='pn pv p-3 mt-4 text-xs text-slate-300' data-an-empty>${no}</div>`;
   return html`<div class='pn pv p-3 mt-4 text-xs space-y-1'><div class='font-bold text-violet-200'>${t('sys')}${t('an_title')}</div>
   <div>• <b>${t('an_bmi')}</b> ${f(a.bmi,1)} — ${a.bs}</div>
   <div>• <b>${t('an_fat')}</b> ${a.est&&Number.isFinite(a.bf)?'≈ ':''}${f(a.bf,1)}% — ${a.rk}</div>
-  <div>• <b>${t('an_struct')}</b> ${t('an_structV',{lbm:f(a.lbm,1),fat:f(a.fat,1),wr:f(a.wr,2)})}</div>
+  <div>• <b>${t('an_struct')}</b> ${t('an_structV').split(' | ').slice(0,F(a.wr)?3:2).join(' | ').replace(/\{(\w+)\}/g,(m,k)=>({lbm:f(a.lbm,1),fat:f(a.fat,1),wr:f(a.wr,2)})[k])}</div>
   <div class='text-slate-300'>• <b>${t('an_verdict')}</b> ${a.st!=='—'?t('an_status',{s:a.st}):''}${a.vd}</div></div>`};
 function weekly(p,c){
   const A=anthro(p),B=anthro(c),F=Number.isFinite,n=(o,k)=>{const x=parseFloat(String(o[k]).replace(',','.'));return x>0?x:NaN};
@@ -1060,16 +1065,16 @@ function Exam({S,up,say,onForm}){
   const form=n=>html`<button type='button' class='btn tap !px-2 !py-1 text-[11px] shrink-0 whitespace-nowrap' data-act='ex-form' data-form=${n} aria-label=${t('ex_form_aria',{x:exName(n)})} onClick=${()=>onForm&&onForm(exE(n))}>📖 ${t('ex_form')}</button>`;
   return html`<div class='pn pv p-3 mb-4 text-xs' id='exam'><div class='font-bold text-violet-200 text-sm mb-2'>${t('ex_title',{r:RANKS[x.target]})}</div>
     <div class='text-[10px] text-cyan-300 font-bold tracking-widest mb-1'>${t('ex_s1')}</div>
-    ${x.warm.map(n=>html`<div key=${n} class='flex items-center gap-2 mb-2'><button type='button' data-warm=${n} class='flex-1 min-w-0 text-left flex gap-3 items-center' onClick=${()=>set({ok:{...x.ok,[n]:!x.ok[n]}})}><span class=${'w-5 h-5 shrink-0 rounded border flex items-center justify-center '+(x.ok[n]?'border-emerald-400 bg-emerald-500/30 text-emerald-200':'border-slate-500 text-transparent')}>✓</span><span class='min-w-0 break-words'>${exName(warm(n).n)} · 2 × 10 · ${t('bw')}</span></button>${form(n)}</div>`)}
+    ${x.warm.map(n=>html`<div key=${n} class='flex items-center gap-2 mb-2'><button type='button' data-warm=${n} class='flex-1 min-w-0 text-left flex gap-3 items-center' onClick=${()=>set({ok:{...x.ok,[n]:!x.ok[n]}})}><span class=${'w-5 h-5 shrink-0 rounded border flex items-center justify-center '+(x.ok[n]?'border-emerald-400 bg-emerald-500/30 text-emerald-200':'border-slate-500 text-transparent')}>✓</span><span class='min-w-0 break-words'>${exName(warm(n).n)} · 2${'\u00a0'}×${'\u00a0'}10 · ${t('bw')}</span></button>${form(n)}</div>`)}
     <div class='text-[10px] text-cyan-300 font-bold tracking-widest mt-2 mb-1'>${t('ex_s2')}</div>
-    <div class='flex items-center gap-2'><div class='font-bold text-cyan-100 text-sm min-w-0 flex-1 break-words' data-exam-main=${x.main}>${exName(x.main)}${x.w>0?' · '+fmt(x.w)+' '+t('kg'):''}</div>${form(x.main)}</div>
+    <div class='flex items-center gap-2'><div class='font-bold text-cyan-100 text-sm min-w-0 flex-1 break-words' data-exam-main=${x.main}>${exName(x.main)}${x.w>0?' · '+fmt(x.w)+'\u00a0'+t('kg'):''}</div>${form(x.main)}</div>
     <div class='text-slate-400 my-1'>${t('ex_hint')} ${t(weighted?'ex_need_w':'ex_need_bw',{n:need})}</div>
     <div class='grid grid-cols-2 gap-2 mb-2'><label class='text-slate-400'>${t('ex_reps')}<input inputmode='numeric' name='reps' value=${x.reps} onInput=${e=>set({reps:e.target.value})}/></label>${weighted&&html`<label class='text-slate-400'>${t('ex_weight')}<input inputmode='decimal' name='weight' value=${x.weight} onInput=${e=>set({weight:e.target.value})}/></label>`}</div>
     <div class='flex gap-2'><button class='btn flex-1' onClick=${()=>up({exam:null})}>${t('ex_cancel')}</button><button class='btn btnp flex-1' data-act='exam-done' onClick=${submit}>${t('ex_done')}</button></div>${postBtn}</div>`;
 }
 function RankUp({S,up}){
   const r=S.rankUp;if(!r)return null;
-  const tpl=t('ex_tpl',{x:exName(r.id),reps:r.reps,w:r.w>0?t('ex_at',{w:fmt(r.w)}):'',e1:r.e1,c:r.coef});
+  const tpl=t('ex_tpl',{x:exName(r.id),reps:r.reps,w:r.w>0?t('ex_at',{w:fmt(r.w)}):t('ex_at0'),e1:r.e1,c:r.coef});
   return html`<div id='rankup' role='dialog' aria-modal='true' class='ov z-[70]'><div class='pn pv mc max-w-md text-xs'>
     <div class='mh'><div class='text-center text-2xl font-black glow'>${t('ex_up',{r:RANKS[r.rank]})}</div></div>
     <div class='mb'><div class='font-bold text-violet-200 mb-1'>${t('ex_sys')}</div><div class='text-slate-200 mb-2'>${tpl}</div>${r.ai&&r.ai.lang===LANG&&html`<div class='text-slate-200 mb-2 whitespace-pre-line'>${r.ai.text}</div>`}
@@ -1092,7 +1097,7 @@ function TrainCal({S,up,onWeekly,compact}){
     <div class="flex justify-between items-center gap-2 mb-1"><div class="font-bold text-cyan-300 glow text-sm">${t('cal_title')}</div>
       <div class="grid grid-cols-2 gap-1 shrink-0">${['week','month'].map(k=>html`<button type="button" key=${k} data-cal-mode=${k} aria-pressed=${mode===k} class=${'btn !px-2 !py-0.5 text-[10px] '+(mode===k?'btnp':'')} onClick=${()=>sw(k)}>${t('cal_'+k)}</button>`)}</div></div>
     <div class=${'text-xs font-bold mb-2 '+(trainedWk>=dpw?'text-emerald-300':'text-violet-200')} data-cal-count data-week=${wr.start+'/'+wr.end}>${t('cal_count',{a:trainedWk,b:dpw})}<span class="font-normal text-slate-400" data-cal-range> · ${rngLabel(wr.start,wr.end)}</span></div>
-    <div class="flex items-center justify-between gap-2 mb-2"><button type="button" class="btn !px-3 !py-1 text-xs" data-act="cal-prev" aria-label=${t('cal_prev')} onClick=${()=>nav(-1)}>‹</button><div class="text-xs text-slate-200 text-center capitalize" data-cal-label>${label}</div><button type="button" class="btn !px-3 !py-1 text-xs" data-act="cal-next" aria-label=${t('cal_next')} disabled=${off>=0} onClick=${()=>nav(1)}>›</button></div>
+    <div class="flex items-center justify-between gap-2 mb-2"><button type="button" class="btn !px-3 !py-1 text-xs" data-act="cal-prev" aria-label=${t('cal_prev')} onClick=${()=>nav(-1)}>‹</button><div class="text-xs text-slate-200 text-center" data-cal-label>${label[0].toUpperCase()+label.slice(1).replace(/\s?\u0433\.$/,'')}</div><button type="button" class="btn !px-3 !py-1 text-xs" data-act="cal-next" aria-label=${t('cal_next')} disabled=${off>=0} onClick=${()=>nav(1)}>›</button></div>
     <div class="grid grid-cols-7 gap-1 text-center text-[10px] text-slate-400 mb-1">${dow.map(x=>html`<div key=${x}>${x}</div>`)}</div>
     <div class="grid grid-cols-7 gap-1">${days.map(d=>{const on=set.has(d),fut=d>td,out=ym&&d.slice(0,7)!==ym;
       return html`<button type="button" key=${d} data-cal-day=${d} aria-pressed=${on} disabled=${fut} aria-label=${fmtD(d,{day:'numeric',month:'long'})+(on?' · '+t('cal_on'):'')} class=${'h-10 rounded border text-xs flex flex-col items-center justify-center leading-none '+(on?'border-emerald-400 bg-emerald-500/30 text-emerald-200':'border-slate-600 text-slate-300')+(d===td?' ring-1 ring-cyan-300':'')+(fut?' opacity-30':out?' opacity-50':'')} onClick=${()=>toggle(d)}><span>${+d.slice(8)}</span>${on&&html`<span class="text-[9px]">✓</span>`}</button>`})}</div>
@@ -1250,21 +1255,21 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown,goProfile}
     // the weight cannot step: a variation of the same pattern for the unfinished sets, else +-2 reps (never below 4)
     else{const v=varOf(S,q,ef,e,dir);if(v){vr=v.n===e.n?null:{n:v.n,e:v.e,m:v.m};w=v.w;r=v.r;vn=v}else if(dir>0)r=Math.min(30,e.r+2);else r=Math.max(4,e.r-2)}
     if(w===e.w&&r===e.r&&!vn){say(t('sys')+t(dir>0?'adj_max':'adj_min'));return null}
-    const frozen=ss.map((v,j)=>e.setTargets?.[j]??(v!=null?{w:e.w,r:e.r,...(e.vr?{n:e.vr.n,e:e.vr.e}:{})}:null)),dn=ss.map((v,j)=>v!=null?j+1:0).filter(Boolean),lab=(x,y,eq,n)=>wLabel(x,eq,n)+' × '+y;
+    const frozen=ss.map((v,j)=>e.setTargets?.[j]??(v!=null?{w:e.w,r:e.r,...(e.vr?{n:e.vr.n,e:e.vr.e}:{})}:null)),dn=ss.map((v,j)=>v!=null?j+1:0).filter(Boolean),lab=(x,y,eq,n)=>wLabel(x,eq,n)+'\u00a0×\u00a0'+y;
     const e2={...e,w,r,vr,setTargets:frozen.some(Boolean)?frozen:null};
     up({quest:{...q,ex:q.ex.map((x,k)=>k===i?e2:x)}});
     const f=frozen[dn[dn.length-1]-1]||{w:e.w,r:e.r},a=lab(f.w,f.r,f.e||e.e,f.n||e.n),b=vn?lab(w,r,vn.e,vn.n):lab(w,r,ef.e,ef.n);
     say(t('sys')+(vn?t(dn.length===0?'adj_var_all':dn.length===1?'adj_var_one':'adj_var_many',{n:dn.length===1?dn[0]:dn.join(', '),a,b,v:exName(vn.n)}):dn.length===0?t('adj_all',{b}):dn.length===1?t('adj_one',{n:dn[0],a,b}):t('adj_many',{n:dn.join(', '),b})));
     return e2};
   const adjRest=dir=>{const k=q.ex.findIndex(x=>x.id===rest.nx.id),e2=k<0?null:adj(k,dir);if(e2){const f=effE(e2);setRest({...rest,nx:{...rest.nx,n:f.n,e:f.e,w:f.w,r:f.r,name:f.name,nameEn:f.nameEn}})}};
-  const wLabel=(w,eq,n)=>w>0?fmt(w)+' '+t('kg')+(eq==='dumbbells'&&!isPinch(n)?t('oneDb'):''):t('bw');
+  const wLabel=(w,eq,n)=>w>0?fmt(w)+'\u00a0'+t('kg')+(eq==='dumbbells'&&!isPinch(n)?t('oneDb'):''):t('bw');
   const ex=(e,i)=>{
     const d=e.done,P=pOf(e),ef=effE(e),showW=!!(e.setTargets||e.vr)&&(!isTimedExercise(e)),pct=d==null?0:Math.min(100,Math.round(d/P*100)),op=!!open[e.id],ss=ssOf(e),pl=platesFor(ef,S.inv),sp=fn=>ev=>{ev.stopPropagation();fn()},en=eqName(ef.e).toLowerCase();
     return html`<div key=${e.id} data-ex=${e.n} class=${'pn mb-3 '+(e.fin||pct>=100?'ok':d!=null?'pv':'')+(S.dayDone?' opacity-80':'')}>
       <div class="p-3 cursor-pointer" onClick=${()=>setOpen({...open,[e.id]:!op})}>
         <div class="flex justify-between items-start gap-2">
           <div class="min-w-0"><div class="font-bold text-cyan-100">${qName(e)}</div>
-          <div class="text-xs text-slate-400 mt-1">${e.m?mName(e.m)+' · ':''}${eqName(ef.e)} · ${wLabel(e.w,ef.e,ef.n)} · ${e.s} × ${e.r}${isTimedExercise(e)?' '+t('sec_short'):''}</div></div>
+          <div class="text-xs text-slate-400 mt-1">${e.m?mName(e.m)+' · ':''}${eqName(ef.e)} · ${wLabel(e.w,ef.e,ef.n)} · ${e.s+'\u00a0×\u00a0'+e.r}${isTimedExercise(e)?'\u00a0'+t('sec_short'):''}</div></div>
           <div class=${'text-lg font-bold '+(pct>=100?'text-emerald-300':pct>0?'text-violet-300':'text-slate-500')}>${pct}%</div></div>
         <div class="flex items-center gap-2 mt-3"><button class="btn btng tap flex-1 text-xs" data-act="all" disabled=${e.fin||S.dayDone} onClick=${sp(()=>allSets(i,e.r))}>${t('allFull')}</button>${!e.fin&&!S.dayDone&&getExerciseAlternatives(e,S,q).length>0&&html`<button class="btn text-xs" data-act="swap" onClick=${sp(()=>swap(i))}>${t('swap')}</button>`}<span class="text-cyan-300 text-lg" style=${{display:'inline-block',transform:op?'rotate(180deg)':'none',transition:'.2s'}}>▼</span></div></div>
       ${op&&html`<div class="px-3 pb-3 border-t border-slate-700/60 text-xs">
@@ -1307,7 +1312,7 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown,goProfile}
       <div class="text-[11px] text-cyan-300 font-bold tracking-widest mt-2">${t('rest_f1')}</div>
       <${RestNum} end=${rest.end}/></div>
       <div class="mb" data-rest-body>
-      <div class="text-xs text-slate-200 mb-2">${t('rest_tip')}${D().tips[rest.tip]}</div><div class="pn pv p-2 mb-3 text-xs text-slate-200"><div class="text-[10px] text-slate-400">${rest.set?t('nextSet',{n:rest.set.n,of:rest.set.of}):t('nextEx')}</div><div class="font-bold text-cyan-100">${qName(rest.nx)}</div><div class="text-slate-300">${t('targetW')}${wLabel(rest.nx.w,rest.nx.e,rest.nx.n)}</div>${isTimedExercise(rest.nx)&&html`<div class="text-slate-300">${t('targetT',{r:rest.nx.r})}</div>`}${restPl&&html`<div class="text-slate-400 mt-1" data-rest-plates>${t('loadNow')}${restPl}</div>`}${canAdj(restE)&&html`<div data-adj-rest class="mt-2"><div class="text-slate-300 mb-1" data-rest-tgt>${t('adj_tgt',{x:wLabel(rest.nx.w,rest.nx.e,rest.nx.n)+' × '+rest.nx.r})}</div><div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="rest-adj-down" onClick=${()=>adjRest(-1)}>${t('adj_down')}</button><button class="btn text-xs" data-act="rest-adj-up" onClick=${()=>adjRest(1)}>${t('adj_up')}</button></div></div>`}</div>
+      <div class="text-xs text-slate-200 mb-2">${t('rest_tip')}${D().tips[rest.tip]}</div><div class="pn pv p-2 mb-3 text-xs text-slate-200"><div class="text-[10px] text-slate-400">${rest.set?t('nextSet',{n:rest.set.n,of:rest.set.of}):t('nextEx')}</div><div class="font-bold text-cyan-100">${qName(rest.nx)}</div><div class="text-slate-300">${t('targetW')}${wLabel(rest.nx.w,rest.nx.e,rest.nx.n)}</div>${isTimedExercise(rest.nx)&&html`<div class="text-slate-300">${t('targetT',{r:rest.nx.r})}</div>`}${restPl&&html`<div class="text-slate-400 mt-1" data-rest-plates>${t('loadNow')}${restPl}</div>`}${canAdj(restE)&&html`<div data-adj-rest class="mt-2"><div class="text-slate-300 mb-1" data-rest-tgt>${t('adj_tgt',{x:wLabel(rest.nx.w,rest.nx.e,rest.nx.n)+'\u00a0×\u00a0'+rest.nx.r})}</div><div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="rest-adj-down" onClick=${()=>adjRest(-1)}>${t('adj_down')}</button><button class="btn text-xs" data-act="rest-adj-up" onClick=${()=>adjRest(1)}>${t('adj_up')}</button></div></div>`}</div>
       <div class="pn p-3 mb-3" id="water"><div class="flex justify-between items-center gap-2 mb-1"><span class="text-[10px] text-cyan-300 font-bold tracking-widest">${t('w_title')}</span><${SoundBtn} S=${S} up=${up}/></div><div class="text-xs text-slate-200 mb-2">${t('w_remind')}</div>
       <button type="button" data-act="drink" aria-pressed=${rest.drank} class=${'btn w-full text-xs '+(rest.drank?'btng':'')} onClick=${drink}>${rest.drank?'☑':'☐'} ${t('w_drank')}</button><div class="text-[10px] text-slate-400 mt-1">${t('w_count',{n:water})}</div><div class="text-[11px] text-slate-400 mt-1">💧 ${D().waterFacts[rest.fact]}</div></div>
       <div class="pn pv p-3"><div class="flex justify-between gap-2 text-[10px] mb-1"><span class="text-violet-200 font-bold tracking-widest">${t('rest_f2')}</span><span class="text-slate-500 shrink-0 whitespace-nowrap">${t('every10')}</span></div><div class="h-1 rounded bg-slate-800 overflow-hidden mb-2"><div key=${rest.k} class="h-full" style=${{background:'linear-gradient(90deg,#22d3ee,#a78bfa)',animation:'qb 10s linear forwards'}}></div></div><${Sensei} i=${rest.qi} bg=${rest.bg}/></div>
@@ -1320,7 +1325,7 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown,goProfile}
         <button type="button" class="pn pv w-16 h-16 p-0 relative overflow-hidden shrink-0" data-act="go-profile" aria-label=${t('tab_prof')} onClick=${goProfile}><img src=${avOf(S).src} alt="" class="w-full h-full object-cover" data-head-avatar=${avOf(S).id}/><div class="absolute bottom-0 right-0 px-1.5 rounded-tl bg-slate-950/85 text-sm font-black glow leading-tight" data-rank>${RANKS[S.rank]}</div></button>
         <div class="flex-1"><div class="text-xs text-slate-400">${t('player',{n:(S.name||'').trim()||t('hunter')})}</div><div class="font-bold text-lg glow">${t('level',{n:S.level})}</div>${S.cls&&html`<div class="text-xs text-violet-300 font-bold" data-class>${clsTitle(S)}</div>`}
           <div class="h-2 mt-2 rounded bg-slate-800 overflow-hidden relative"><div class="h-full absolute left-0 top-0" data-xp-preview style=${{width:(Math.min(need,S.xp+pend)/need*100)+'%',background:'rgba(167,139,250,.4)'}}></div><div class="h-full absolute left-0 top-0" data-xp-bar style=${{width:(S.xp/need*100)+'%',background:'linear-gradient(90deg,#22d3ee,#a78bfa)',boxShadow:'0 0 8px #22d3ee'}}></div></div>
-          <div class="text-[11px] text-slate-400 mt-1">${S.xp} / ${need} XP${pend>0&&html` <span class="text-violet-300 font-bold" data-xp-pending>${t('xp_pending',{n:pend})}</span>`}</div></div>
+          <div class="text-[11px] text-slate-400 mt-1">${S.xp+'\u00a0/\u00a0'+need+'\u00a0XP'}${pend>0&&html` <span class="text-violet-300 font-bold" data-xp-pending>${t('xp_pending',{n:pend})}</span>`}</div></div>
       </div>
       <div class="grid grid-cols-3 gap-2 mt-4 text-center">
         ${STN.map(k=>html`<div key=${k} class="pn p-2"><div class="text-[10px] text-slate-400">${t('st_'+k)}</div><div class="text-xl font-bold text-cyan-200">${Math.floor(S.stats[k])}</div></div>`)}
@@ -1344,7 +1349,7 @@ function Quest({S,up,say,setMode,nextDay,goScan,onWeekly,onRest,shown,goProfile}
     ${wuL&&html`<div class="pn mb-4 p-3"><div class="flex justify-between items-center mb-2"><div class="font-bold tracking-widest text-cyan-300 glow text-sm">${t('warmTitle')}${wkey==='warmup'?t('warmLight'):t('sp_'+wkey)}</div><div class="text-xs text-slate-400">${wn}/${wuL.length}</div></div>
       ${wkey==='warmup'&&S.lastMuscles.length?html`<div class="text-[11px] text-slate-400 mb-2">${t('warmAccent',{l:lastNames()})}</div>`:''}
       ${wuL.map(([a,b,i])=>html`<div key=${i} class="flex items-center gap-2 min-w-0 mb-2" data-wu-row><button type="button" data-wu=${i} class="flex-1 min-w-0 text-left flex gap-3 items-start" onClick=${()=>up({wu:{d:S.day,c:{...wc,[i]:!wc[i]}}})}><span class=${'w-5 h-5 shrink-0 rounded border flex items-center justify-center text-xs '+(wc[i]?'border-emerald-400 bg-emerald-500/30 text-emerald-200':'border-slate-500 text-transparent')}>✓</span><span class="min-w-0 break-words"><span class=${'text-xs font-bold '+(wc[i]?'text-emerald-200':'text-cyan-100')}>${a}</span><span class="block text-[11px] text-slate-400">${b}</span></span></button>${wc[i]&&html`<button type="button" data-act="undo-wu" data-wu-undo=${i} aria-label=${t('undo_wu')} title=${t('undo_wu')} class="unx" onClick=${()=>up({wu:{d:S.day,c:{...wc,[i]:false}}})}>✕</button>`}</div>`)}</div>`}
-    <div class="flex justify-between items-center mb-3 gap-2"><div class="font-bold tracking-widest text-cyan-300 glow">${q.type==='recovery'?t('q_warm'):q.type==='rest'?t('q_rest'):t('q_str')+(q.split?t('sp_'+q.split):'')}<span class="ml-2 align-middle text-[10px] font-normal tracking-normal px-2 py-0.5 rounded-full border border-violet-400/60 text-violet-200">${t(q.split==='ai'?'badgeAI':'badgeLocal')}</span></div><div class="text-xs text-slate-400 shrink-0">${t('marked',{a:done,b:q.ex.length})}</div></div>
+    <div class="mb-3"><div class="font-bold tracking-widest text-cyan-300 glow">${q.type==='recovery'?t('q_warm'):q.type==='rest'?t('q_rest'):t('q_str').replace(/[ ·]+$/,'')+(q.split?' ·\u00a0'+t('sp_'+q.split):'')}</div><div class="flex justify-between items-center gap-2 mt-1"><span class="text-[10px] font-normal tracking-normal px-2 py-0.5 rounded-full border border-violet-400/60 text-violet-200" data-badge>${t(q.split==='ai'?'badgeAI':'badgeLocal')}</span><div class="text-xs text-slate-400 shrink-0">${t('marked',{a:done,b:q.ex.length})}</div></div></div>
     ${q.type==='strength'&&S.lastStrDay===S.day-1&&html`<div class='text-[11px] text-slate-400 mb-3'>${t('yesterday',{l:lastNames()})}</div>`}
     ${q.type==='recovery'&&html`<div class='text-[11px] text-slate-400 mb-3'>${t('recoveryGoal',{l:lastNames()})}</div>`}
     ${q.type==='rest'&&html`<div class='pn ok p-4 mb-4'><div class='font-bold text-emerald-300 glow mb-2'>${t('sys')}${t('restHead')}</div><div class='text-xs text-slate-300'><div>${t('restSleep')}</div><div>${t('restProt')}</div><div>${t('restWater')}</div><div data-meal>• ${t('nu_meal',{x:mealOf(S,S.day)})}</div><div class='text-[10px] text-slate-500 mt-1'>${t('nu_disc')}</div></div></div>`}
@@ -1378,7 +1383,7 @@ function Scanner({S,up,say}){
   const setProf=p=>{const q=S.quest,rebuild='fitness' in p||'injuries' in p,fresh=rebuild&&q&&q.type!=='rest'&&!S.dayDone&&q.ex.every(e=>e.done==null&&!e.fin);
     up({...p,techCache:{},...('injuries' in p&&S.exam?{exam:makeExam({...S,...p})}:{}),quest:fresh?build({...S,...p},S.type):{...q,ex:q.ex.map(({detailedTech,...e})=>e)},...(fresh?{aiPending:true}:{})});if(rebuild)say(t('sys')+t(fresh?'pf_rebuilt':'sc_later'))};
   const setAge=v=>{const s=v.replace(/\D/g,'').slice(0,3),a=+s>=10&&+s<=100?+s:null;setAgeTxt(s);if(a!==S.age)setProf({age:a})};
-  const chip=(on,label,attr,fn)=>html`<button key=${attr[1]} type="button" ...${{[attr[0]]:attr[1]}} aria-pressed=${on} class=${'btn !px-1 text-xs '+(on?'btnp':'')} onClick=${fn}>${label}</button>`;
+  const chip=(on,label,attr,fn)=>html`<button key=${attr[1]} type="button" ...${{[attr[0]]:attr[1]}} aria-pressed=${on} class=${'btn !px-1 text-[11px] '+(on?'btnp':'')} onClick=${fn}>${label}</button>`;
   const bmi=m=>m.w/Math.pow(m.h/100,2);
   const good={w:-1,t:-1,c:1,b:1,th:1,h:0};
   const save=()=>{
@@ -1395,7 +1400,7 @@ function Scanner({S,up,say}){
   const b=bmi(last),body=MF.filter(k=>k!=='h'&&k!=='n');
   return html`<div>
     <div class="font-bold tracking-widest text-cyan-300 glow mb-3">${t('sc_title')}</div>
-    <div class="pn pv p-3 mb-4"><div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-2">${t('sc_goalHead')}</div><div class="grid grid-cols-2 gap-2">${Object.keys(GOALS).map(k=>html`<button key=${k} data-goal=${k} class=${'btn text-xs '+(goalOf(S)===k?'btnp':'')} onClick=${()=>setGoal(k)}>${t('g_'+k)}</button>`)}</div><div class="text-[11px] text-slate-400 mt-2">${t('sc_goalNote',{d:t('gd_'+goalOf(S))})}</div></div>
+    <div class="pn pv p-3 mb-4"><div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-2">${t('sc_goalHead')}</div><div class="grid grid-cols-2 gap-2">${Object.keys(GOALS).map(k=>html`<button key=${k} data-goal=${k} class=${'btn text-xs '+(goalOf(S)===k?'btnp':'')} onClick=${()=>setGoal(k)}>${t('g_'+k)}</button>`)}</div><div class="text-[11px] text-slate-400 mt-2">${(x=>x[0].toUpperCase()+x.slice(1))(t('sc_goalNote',{d:t('gd_'+goalOf(S))}))}</div></div>
     <div class="pn pv p-3 mb-4" id="profile"><div class="text-[11px] text-cyan-300 font-bold tracking-widest mb-2">${t('pf_title')}</div>
       <div class="grid grid-cols-2 gap-3 mb-3"><div><div class="text-xs text-slate-400 mb-1">${t('pf_sex')}</div><div class="grid grid-cols-2 gap-1">${['m','f'].map(k=>chip(S.sex===k,t('pf_'+k),['data-sex',k],()=>setProf({sex:k})))}</div></div>
         <label class="text-xs text-slate-400">${t('pf_age')}<input inputmode="numeric" pattern="[0-9]*" enterKeyHint="done" data-age value=${ageTxt} onInput=${e=>setAge(e.target.value)}/></label></div>
@@ -1411,8 +1416,8 @@ function Scanner({S,up,say}){
       <div><div class="text-xs text-slate-400">${t('bmi')}</div><div class="text-3xl font-black glow">${b.toFixed(1)}</div></div>
       <div class="text-right"><div class="text-sm text-violet-200">${bmiCat(b)}</div><div class="text-xs text-slate-400">${t('vsPrev')}${prev?dl('w',prev,last):'—'} ${t('kg')}</div></div></div>
     <div class="pn pv p-4 mb-4"><div class="text-xs text-violet-200 mb-3">${t('sc_new')}</div>
-      <div class="grid grid-cols-2 gap-3">${MF.map(k=>html`<label key=${k} class="text-xs text-slate-400">${t('mf_'+k)}, ${unit(k)}${!['h','w'].includes(k)&&html` <span class="text-slate-500">(${t('optional')})</span>`}<input inputmode="decimal" enterKeyHint="next" value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/>${k==='n'&&html`<span class="text-[10px] text-slate-500 block mt-1">${t('mfh_n')}</span>`}</label>`)}
-        ${S.sex==='f'&&html`<label class="text-xs text-slate-400">${t('mf_hp')}, ${unit('hp')}<input inputmode="decimal" data-hips value=${f.hp} onInput=${e=>setF({...f,hp:e.target.value})}/><span class="text-[10px] text-slate-500 block mt-1">${t('mfh_hp')}</span></label>`}</div>
+      <div class="grid grid-cols-2 gap-3">${MF.map(k=>html`<label key=${k} class=${'text-xs text-slate-400'+(k==='n'&&S.sex!=='f'?' col-span-2':'')}>${t('mf_'+k)}, ${unit(k)}${!['h','w'].includes(k)&&html` <span class="text-[10px] text-slate-500 block">${t('optional')}</span>`}<input inputmode="decimal" enterKeyHint="next" value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/>${k==='n'&&html`<span class="text-[10px] text-slate-500 block mt-1">${t('mfh_n')}</span>`}</label>`)}
+        ${S.sex==='f'&&html`<label class="text-xs text-slate-400">${t('mf_hp')}, ${unit('hp')}<span class="text-[10px] text-slate-500 block">${t('optional')}</span><input inputmode="decimal" data-hips value=${f.hp} onInput=${e=>setF({...f,hp:e.target.value})}/><span class="text-[10px] text-slate-500 block mt-1">${t('mfh_hp')}</span></label>`}</div>
       <button class="btn btnp w-full mt-4" data-act="save-meas" onClick=${save}>${t('sc_save')}</button><${Anthro} v=${f}/></div>
     <div class="pn p-4 mb-4"><div class="text-xs text-cyan-200 mb-3 flex items-center gap-2"><${Ic} n="up" c="w-4 h-4"/>${t('sc_progress')}</div>
       ${body.map(k=>{const a=S.meas.find(m=>m[k]>0),z=[...S.meas].reverse().find(m=>m[k]>0);if(!a||!z)return html`<div key=${k} class="mb-2 flex justify-between text-xs text-slate-500"><span>${t('mf_'+k)}</span><span>—</span></div>`;
@@ -1481,7 +1486,7 @@ function Inventory({S,setInv,part,mode,onMode}){
           <button class='btn' aria-label=${t('a_less',{x:d+' '+t('kg')})} onClick=${()=>setInv({plates:{...inv.plates,[d]:Math.max(0,(+inv.plates[d]||0)-1)}})}><${Ic} n='minus' c='w-4 h-4'/></button>
           <div class='w-10 text-center'>${+inv.plates[d]||0}</div>
           <button class='btn' aria-label=${t('a_more',{x:d+' '+t('kg')})} onClick=${()=>setInv({plates:{...inv.plates,[d]:(+inv.plates[d]||0)+1}})}><${Ic} n='plus' c='w-4 h-4'/></button></div>`)}
-        <div class='pn p-3 mt-3 text-xs text-slate-300'>${t('maxBar')}<b class='text-cyan-200'>${inv.maxWeight} ${t('kg')}</b>${t('maxDb')}<b class='text-cyan-200'>${inv.dbMax} ${t('kg')}</b>${t('stepL')}<b class='text-cyan-200'>${inv.step} ${t('kg')}</b></div>
+        <div class='pn p-3 mt-3 text-xs text-slate-300'>${t('maxBar')}<b class='text-cyan-200 whitespace-nowrap'>${inv.maxWeight} ${t('kg')}</b>${t('maxDb')}<b class='text-cyan-200 whitespace-nowrap'>${inv.dbMax} ${t('kg')}</b>${t('stepL')}<b class='text-cyan-200 whitespace-nowrap'>${inv.step} ${t('kg')}</b></div>
         <div class='text-[11px] text-slate-500 mt-2'>${t('plates_note')}</div></div>`}</div>`}
   </div>`;
 }
@@ -1509,7 +1514,7 @@ function Settings({S,up,say,busy,genAI,verifyKey,exportData,importData,upd,lc,ch
       ${(upd.st==='ok'||upd.st==='updating')&&upd.remote&&upd.remote.version!==APP_VERSION&&html`<button class="btn btnp w-full mt-2 py-3" disabled=${upd.st==='updating'} onClick=${applyUpdate}>${upd.st==='updating'?t('updating'):t('updateTo',{v:upd.remote.version})}</button>`}
       ${upd.st==='fail'&&html`<div class="pn p-2 mt-2 text-slate-300">${t('offlineBuild')}</div>`}</div>
     <div class="pn p-4 text-xs text-slate-400 mb-4">${t('modeL')}<span class="text-cyan-200">${t(S.apiKey.trim()?'modeAI':'modeLocal')}</span><br/>${t('cycle',{d:S.day,h:S.history.length})}<br/>${t('autosave')}</div>
-    <div class="pn p-3 mb-4"><div class="text-[11px] text-slate-400 mb-2">${t('backup')}</div><div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="export" onClick=${exportData}>${t('exportB')}</button><label class="btn text-xs text-center cursor-pointer">${t('importB')}<input type="file" accept=".json,application/json" class="hidden" onChange=${e=>{importData(e.target.files[0]);e.target.value=''}}/></label></div><div class="text-[10px] text-slate-500 mt-2">${t('backupNote')}</div></div>
+    <div class="pn p-3 mb-4"><div class="text-[11px] text-slate-400 mb-2">${t('backup')}</div><div class="grid grid-cols-2 gap-2"><button class="btn text-xs" data-act="export" onClick=${exportData}>${t('exportB')}</button><label class="btn text-xs text-center cursor-pointer flex items-center justify-center">${t('importB')}<input type="file" accept=".json,application/json" class="hidden" onChange=${e=>{importData(e.target.files[0]);e.target.value=''}}/></label></div><div class="text-[10px] text-slate-500 mt-2">${t('backupNote')}</div></div>
     <button class="btn w-full" data-act="demo" onClick=${()=>{if(sure){setSure(false);reset()}else{setSure(true);setTimeout(()=>setSure(false),4000)}}}>${t(sure?'demoSure':'demoBtn')}</button>
     <button class='btn w-full mt-3' onClick=${()=>{if(sure2){setSure2(false);resetAll()}else{setSure2(true);setTimeout(()=>setSure2(false),4000)}}}>${t(sure2?'wipeSure':'wipeBtn')}</button>
     <div class='mt-6 text-[10px] leading-relaxed text-center text-slate-500'>${t('copyright')}</div></div>`;
@@ -1530,7 +1535,7 @@ function Wizard({base,onDone,lang,up}){
     <div class='flex justify-between items-center gap-2 mb-3'><div class='text-[11px] text-slate-500'>${t('wz_step',{a:st+1,b:last+1})}</div><${LangSw} lang=${lang} up=${up} sm=${true}/></div>
     ${st===0&&html`<div>
       <div class='pn pv p-4 mb-4 text-sm text-violet-100 glow'>${t('sys')}${t('wz_hello')}</div>
-      <label class='text-xs text-slate-400 block mb-3'>${t('set_name')}<input maxLength='30' placeholder=${t('hunter')} value=${f.name} onInput=${e=>setF({...f,name:e.target.value})}/><span class='text-[10px] text-slate-500 block mt-1'>${t('wz_nameHint')}</span></label><div class='grid grid-cols-2 gap-3'>${MF.map(k=>html`<label key=${k} class='text-xs text-slate-400'>${t('mf_'+k)}, ${unit(k)}${!['h','w'].includes(k)&&html` <span class='text-slate-500'>(${t('optional')})</span>`}<input inputmode='decimal' value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/><span class='text-[10px] text-slate-500 block mt-1'>${t('mfh_'+k)}</span></label>`)}</div><div class='text-[11px] text-slate-400 mt-3' id='wz-optional'>${t('wz_optional')}</div><${Anthro} v=${f}/>
+      <label class='text-xs text-slate-400 block mb-3'>${t('set_name')}<input maxLength='30' placeholder=${t('hunter')} value=${f.name} onInput=${e=>setF({...f,name:e.target.value})}/><span class='text-[10px] text-slate-500 block mt-1'>${t('wz_nameHint')}</span></label><div class='grid grid-cols-2 gap-3'>${MF.map(k=>html`<label key=${k} class=${'text-xs text-slate-400'+(k==='n'?' col-span-2':'')}>${t('mf_'+k)}, ${unit(k)}${!['h','w'].includes(k)&&html` <span class='text-[10px] text-slate-500 block'>${t('optional')}</span>`}<input inputmode='decimal' value=${f[k]} onInput=${e=>setF({...f,[k]:e.target.value})}/><span class='text-[10px] text-slate-500 block mt-1'>${t('mfh_'+k)}</span></label>`)}</div><div class='text-[11px] text-slate-400 mt-3' id='wz-optional'>${t('wz_optional')}</div><${Anthro} v=${f}/>
       <div class='pn pv p-3 mt-4' id='wz-days'><div class='text-xs text-cyan-200 font-bold mb-2'>${t('dpw_title')}</div><div class='grid grid-cols-7 gap-1'>${[1,2,3,4,5,6,7].map(n=>html`<button type='button' key=${n} data-wz-dpw=${n} aria-pressed=${dpw===n} class=${'btn !px-1 text-xs '+(dpw===n?'btnp':'')} onClick=${()=>setDpw(n)}>${n}</button>`)}</div><div class='text-[11px] text-slate-400 mt-2 mb-3'>${t('dpw_wz')}</div><${WeekStartSw} S=${{weekStartDay:wsd}} up=${p=>setWsd(p.weekStartDay)} attr='data-wz-wsd'/></div></div>`}
     ${st===1&&html`<${Inventory} S=${{inv}} setInv=${setInv} part='eq'/>`}
     ${st===2&&html`<${Inventory} S=${{inv}} setInv=${setInv} part='plates'/>`}
